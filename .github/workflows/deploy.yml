@@ -42,8 +42,11 @@ jobs:
           # Lambda 메모리 상한(이 계정 3,008MB) 안에 모델 파일이 통째로 들어가야 한다.
           # 넘치면 매 토큰마다 지연 로딩되는 이미지에서 모델을 다시 읽어 수백 초가 걸렸다(qwen3-1.7b + KoE5 825MB, 첫 요청 458초).
           KEY="${{ inputs.llm_key || vars.LLM_KEY || 'gemma-3-1b' }}"
-          VARIANT="${{ vars.KOE5_VARIANT || 'int8_all_per_channel' }}"
-          { echo "build_args<<EOF"; echo "LLM_KEY=$KEY"; echo "KOE5_VARIANT=$VARIANT"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+          # KoE5는 메모리 제약 규칙으로 고른다: 이 크기(MB) 이하 int8 방식 중 원본에 가장 가까운 것.
+          # 650 = 3,008MB × 0.75(나머지 25%는 커널·로드 순간 여유) − LLM 파일 769MB − 임베딩 외 실행 메모리 약 830MB
+          #       (배포 #6 /health: RssAnon 1,370MB에서 임베딩 약 537MB를 뺀 값)
+          MAX_MB="${{ vars.KOE5_MAX_MB || '650' }}"
+          { echo "build_args<<EOF"; echo "LLM_KEY=$KEY"; echo "KOE5_MAX_MB=$MAX_MB"; echo "EOF"; } >> "$GITHUB_OUTPUT"
       - name: 디스크 확보
         if: steps.cfg.outputs.skip != '1'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -103,11 +106,11 @@ jobs:
           done
           grep -q '"status":"ok"' health.json || { echo "::error::/health 실패"; exit 1; }
           echo "/health: $(cat health.json)"
-          START=$(date +%s.%N)
+          START1=$(date +%s.%N)
           CODE=$(curl -s -o rec.json -w '%{http_code}' -m 620 -H 'content-type: application/json' \
             -d '{"diary":"동작 확인용 문장입니다. 첫 출근이라 긴장했지만 선배들이 친절해서 안심이 됐다."}' "${URL}recommend")
-          END=$(date +%s.%N)
-          echo "첫 /recommend: HTTP $CODE, $(echo "$END - $START" | bc)초 (콜드 스타트 포함)"
+          END1=$(date +%s.%N)
+          echo "첫 /recommend: HTTP $CODE, $(echo "$END1 - $START1" | bc)초 (콜드 스타트 포함)"
           head -c 600 rec.json; echo
           START=$(date +%s.%N)
           CODE2=$(curl -s -o rec2.json -w '%{http_code}' -m 620 -H 'content-type: application/json' \
@@ -116,7 +119,7 @@ jobs:
           {
             echo "### 배포 완료"
             echo "- 주소: $URL"
-            echo "- 첫 /recommend: HTTP $CODE, $(echo "$END - $START" | bc)초 (콜드 스타트 포함)"
+            echo "- 첫 /recommend: HTTP $CODE, $(echo "$END1 - $START1" | bc)초 (콜드 스타트 포함)"
             echo "- 두 번째 /recommend: HTTP $CODE2, $(echo "$END2 - $START" | bc)초"
             echo "- 노드별 시간(ms): $(jq -c .timings_ms rec2.json 2>/dev/null)"
             echo "- 메모리(MB): $(curl -s -m 30 "${URL}health" | jq -c .memory_mb 2>/dev/null)"

@@ -47,14 +47,14 @@ flowchart LR
 | 노드 | 모델·방법 | 이유 |
 | --- | --- | --- |
 | analyze | 소형 LLM GGUF Q4_K_M (llama.cpp, CPU). 아래 비교표의 규칙으로 선택 | 일기를 곡 카드와 **같은 형식의 감정 카드**로 바꿔야 카드끼리 비교가 잘 됩니다. JSON 스키마 제약 디코딩 + pydantic 검증, 실패 시 1회 재시도, 그래도 실패하면 일기 원문으로 검색 |
-| retrieve | BM25(글자 bigram) + [KoE5](https://huggingface.co/nlpai-lab/KoE5) ONNX int8 + FAISS, LangChain `EnsembleRetriever`(가중 RRF, BM25 0.3) → 상위 20곡 | KoE5는 한국어 검색용 임베딩. int8로 줄이고 빌드 때 원본(torch)과 코사인 유사도를 검사해 기준(평균 ≥ 0.98, 최소 ≥ 0.95)을 못 넘으면 빌드를 멈춥니다 |
+| retrieve | BM25(글자 bigram) + [KoE5](https://huggingface.co/nlpai-lab/KoE5) ONNX int8 + FAISS, LangChain `EnsembleRetriever`(가중 RRF, BM25 0.3) → 상위 20곡 | KoE5는 한국어 검색용 임베딩. int8로 줄이고 빌드 때 원본(torch)과 코사인 유사도를 재서 아래 규칙으로 방식을 고릅니다 |
 | rerank | 기본 `passthrough`(검색 순서 유지). `Reranker` 인터페이스로 ONNX cross-encoder를 끼울 수 있음 | 연구에서 재순위의 이득이 아직 확인되지 않아 기본은 끄고, 이미지에도 넣지 않습니다(작은 이미지 = 낮은 저장 비용). `training/distill_reranker.py`로 증류한 모델을 코드 수정 없이 끼울 수 있습니다 |
 | explain | 템플릿 (기본). `FEELODY_EXPLAIN=llm`이면 1위 곡만 LLM 설명 | 가사를 지어내지 않도록 곡 카드의 감정·흐름만 씁니다. 템플릿은 지연이 거의 0 |
 
 ## 측정 결과
 
 아래 수치는 모두 **GitHub 호스티드 러너(4 vCPU)** 에서 `model-bench` 워크플로로 잰 값입니다. 입력은 직접 쓴 **동작 확인용 문장 6개**이고 성능(추천 품질) 평가가 아닙니다.
-원자료: [`service/bench_results/`](service/bench_results/). Lambda 위에서는 아직 재지 못했습니다.
+원자료: [`service/bench_results/`](service/bench_results/). 실제 Lambda에서 잰 값은 맨 아래 "AWS Lambda 실측"에 따로 적었습니다.
 
 ### analyze 후보 LLM 비교 (CPU 2개·스레드 2, Lambda 3,008MB ≈ 1.7 vCPU에 맞춤)
 
@@ -71,16 +71,21 @@ flowchart LR
 
 ### KoE5 임베딩 ONNX 양자화 (빌드 때 자동 검사)
 
-원본(torch) 대비 코사인 유사도 기준(측정 전에 정함): 평균 ≥ 0.98, 최소 ≥ 0.95. 306개 문장(동작 확인용 6 + 곡 카드 300)으로 검사합니다.
+306개 문장(동작 확인용 6 + 곡 카드 300)으로 원본(torch)과 코사인 유사도, 검색 상위 20곡 겹침을 잽니다. 고르는 규칙은 배포 대상에 따라 둘입니다.
 
-| 방식 | 평균 / 최소 코사인 | 상위 20곡 겹침 | 크기 | 결과 |
-|---|---:|---:|---:|---|
-| ONNX fp32 | 1.000 / 1.000 | – | 재지 않음(가장 큼) | 기준 통과(크기 때문에 마지막 대안) |
-| int8 전체 | 0.966 / 0.949 | 0.81 | 536MB | 탈락 |
-| int8 전체, 채널별 | 0.978 / 0.950 | 0.88 | 537MB | 탈락 |
-| **int8, FFN 출력 층만 fp32** ✅ | **0.987 / 0.979** | 0.88 | **825MB** | **통과 → 사용** |
+- **품질 문턱 규칙 (기본, 로컬·Hugging Face Spaces)**: 측정 전에 정한 기준 평균 ≥ 0.98, 최소 ≥ 0.95를 넘는 것 중 가장 작은 방식.
+- **메모리 제약 규칙 (AWS Lambda)**: 이 계정의 Lambda 메모리 상한이 3,008MB라서, 파일 크기 650MB 이하인 방식 중 원본에 가장 가까운 것. 650MB는 Lambda에서 잰 메모리로 계산한 예산입니다(아래 "AWS Lambda 실측").
 
-처음 빌드에서는 int8 전체가 기준을 못 넘어 빌드가 멈췄고(이 검사가 의도대로 작동), 기준은 그대로 둔 채 작은 것부터 차례로 시도하도록 바꿨습니다. 동적 양자화 결과는 실행마다 조금 달라서(채널별 평균이 첫 빌드 0.970, 두 번째 0.978) 기준을 넘은 방식을 매 빌드마다 다시 고르고 `koe5-onnx/check.json`에 남깁니다.
+| 방식 | 평균 / 최소 코사인 | 상위 20곡 겹침 | 크기 | 품질 문턱 규칙 | 메모리 제약 규칙 (≤ 650MB) |
+|---|---:|---:|---:|---|---|
+| ONNX fp32 | 1.000 / 1.000 | – | 재지 않음(가장 큼) | 마지막 대안 | 크기 초과 |
+| int8 전체 | 0.966 / 0.949 | 0.81 | 536MB | | |
+| **int8 전체, 채널별** | 0.978 / 0.950 | 0.88 | 537MB | | **✅ 사용 (Lambda)** |
+| **int8, FFN 출력 층만 fp32** | 0.987 / 0.979 | 0.88 | 825MB | **✅ 사용** | 크기 초과 |
+
+두 규칙에서 상위 20곡 겹침은 같고(0.88), 차이는 평균 코사인 0.009입니다.
+
+처음 빌드에서는 int8 전체가 품질 문턱을 못 넘어 빌드가 멈췄고(이 검사가 의도대로 작동), 기준은 그대로 둔 채 작은 것부터 차례로 시도하도록 바꿨습니다. 동적 양자화 결과는 실행마다 조금 달라서(채널별 평균이 첫 빌드 0.970, 두 번째 0.978) 매 빌드마다 다시 고르고, 어느 규칙으로 무엇을 골랐는지와 모든 방식의 측정값을 `koe5-onnx/check.json`에 남깁니다.
 
 ### 노드별 지연 (Qwen3-1.7B, 템플릿 설명, 6문장)
 
@@ -104,19 +109,35 @@ flowchart LR
 
 ### 이미지 크기
 
-- 실제 모델 이미지: **2.02GB** (`docker image inspect`, 압축 전). 구성: LLM GGUF 1,056MB + KoE5 ONNX 825MB + 파이썬 실행 환경·FAISS 인덱스·곡 카드 나머지.
+- 실제 모델 이미지(로컬·Spaces 구성): **2.02GB** (`docker image inspect`, 압축 전). 구성: LLM GGUF 1,056MB + KoE5 ONNX 825MB + 파이썬 실행 환경·FAISS 인덱스·곡 카드 나머지.
+- Lambda용 이미지(Gemma 3 1B + KoE5 537MB): ECR 압축 크기 **1.33GB**.
 - 가짜 모델 이미지(CI 동작 확인용): 164MB.
 - 줄인 방법: 다단계 빌드(컴파일러·torch·transformers는 빌드 단계에만), 실행 이미지에서 pip·빌드 도구·테스트 폴더·정적 라이브러리 제거와 `.so` strip, 재순위 cross-encoder 제외, LLM 4bit·임베딩 int8.
+
+## AWS Lambda 실측 (시드니, 메모리 3,008MB)
+
+이 계정은 Lambda 메모리를 3,008MB보다 크게 설정할 수 없습니다(6,144MB로 바꾸면 거부됨). 그래서 Lambda용 이미지는 더 작은 모델로 따로 빌드합니다.
+
+| 구성 | 모델 파일 | 첫 요청 (콜드 스타트 포함) | 이어진 요청 | analyze / retrieve |
+|---|---:|---:|---:|---:|
+| Qwen3-1.7B + KoE5 825MB (로컬·Spaces 구성 그대로) | 1,881MB | 457.6초 | 300초 넘음 (시간 초과) | 435.6초 / 1.5초 (첫 요청) |
+| **Gemma 3 1B + KoE5 채널별 int8 537MB** | **1,306MB** | **201.2초** | **25.7초** | **23.9초 / 1.2초** |
+
+- 왜 큰 구성이 그렇게 느렸나(추정): GitHub 러너에서 `--memory 3008m`로 제한했을 때는 9.5초였습니다. Lambda는 컨테이너 이미지를 필요할 때 원격에서 조금씩 읽어 오는데, 모델 파일과 실행 메모리가 3GB 안에 다 들어가지 않으면 LLM 가중치를 토큰마다 다시 읽어 오느라 수백 배 느려진 것으로 봅니다. 그때는 로그 화면이 열리지 않아 메모리를 직접 확인하지 못했습니다.
+- 작은 구성의 메모리(`/health`의 `memory_mb`, 두 번째 요청 뒤): 프로세스 2,194MB = 직접 잡은 메모리(RssAnon) 1,370MB + 메모리에 올라온 모델 파일(RssFile) 824MB. 사용 가능 메모리 1,665MB가 남았습니다.
+- 메모리 예산 650MB 계산: 3,008MB × 0.75 − LLM 파일 769MB − 임베딩 외 실행 메모리 약 830MB(RssAnon 1,370MB − 임베딩 약 537MB) ≈ 655MB. 나머지 25%는 커널과 모델을 불러오는 순간을 위한 여유입니다. 이 예산은 위 메모리를 잰 뒤에 정했습니다.
+- 첫 요청 201초는 대부분 이미지의 모델 파일을 처음 읽어 오는 시간입니다. 이어진 요청 25.7초는 목표(30초 이내) 안이지만, GitHub 러너 CPU 2개에서 잰 Gemma 3 1B analyze(p50 10.2초)보다 느립니다. Lambda 3,008MB의 CPU 몫(약 1.7 vCPU)이 더 작기 때문으로 봅니다.
+- Gemma 3 1B는 analyze 비교표에서 JSON 6/6, p90 14.0초로 기준을 넘은 모델 중 하나이고, 3GB에 들어가는 모델 중 가장 큽니다.
 
 ## 비용 구조 (AWS, 월 예상)
 
 | 항목 | 월 예상 | 근거 |
 |---|---:|---|
-| ECR 이미지 저장 | **약 $0.19 이하** | 2.02GB(= 1.88GiB, 압축 전 크기라 실제 저장 크기는 이보다 작거나 같음) × $0.10/GB-월. 수명 주기 규칙으로 최신 1개만 보관 |
+| ECR 이미지 저장 | **약 $0.13** | Lambda용 이미지 ECR 압축 크기 1.33GB × $0.10/GB-월 (배포 #6 실측). 수명 주기 규칙으로 최신 1개만 보관 |
 | Lambda | $0 | 상시 무료 월 40만 GB-초. 비용 차단 장치가 하루 실행 3,600초에서 함수를 끄므로 최대 3,600초 × 2.94GB × 31일 ≈ 32.8만 GB-초 |
 | Function URL, CloudWatch 로그(7일)·경보 2개, SNS, Budgets, 데이터 전송 | $0 | 모두 상시 무료 범위 |
 | GitHub Actions | $0 | 공개 저장소 |
-| **합계** | **약 $0.19/월 이하** | 무료 플랜 크레딧에서 빠지므로 실제 청구는 0. 실제 ECR 크기는 deploy 실행 요약에 나옵니다 |
+| **합계** | **약 $0.13/월** | 무료 플랜 크레딧에서 빠지므로 실제 청구는 0. 실제 ECR 크기는 deploy 실행 요약에 나옵니다 |
 
 쉬는 동안 요금이 붙는 것(API Gateway, NAT, ALB, EC2, Fargate, App Runner, SageMaker, RDS, OpenSearch, Bedrock)은 쓰지 않습니다.
 남용 방지: 예약 동시성 2, 일기 2,000자 제한, IP당 1분 6회, 컨테이너당 하루 200회, 실행 시간 차단 장치(1시간 900초·하루 3,600초 초과 시 동시성 0), 월 $1 예산 이메일 알림.
@@ -173,9 +194,10 @@ docs/                    배포 문서
 
 | 구성 요소 | 라이선스 | 비고 |
 |---|---|---|
-| Qwen3-1.7B (GGUF: unsloth/Qwen3-1.7B-GGUF) | Apache-2.0 | analyze LLM. 모델 카드에서 빌드 때 읽어 `manifest.json`에 기록 |
+| Qwen3-1.7B (GGUF: unsloth/Qwen3-1.7B-GGUF) | Apache-2.0 | analyze LLM(로컬·Spaces). 모델 카드에서 빌드 때 읽어 `manifest.json`에 기록 |
+| Gemma 3 1B it (GGUF Q4_K_M) | Gemma Terms of Use | analyze LLM(AWS Lambda) |
 | nlpai-lab/KoE5 (base: intfloat/multilingual-e5-large) | MIT | 검색 임베딩, ONNX로 변환해 사용 |
-| (비교만) Kanana 1.5 2.1B / Gemma 3 1B / Qwen3-4B-Instruct-2507 | Apache-2.0 / Gemma Terms of Use / Apache-2.0 | 이미지에 넣지 않음 |
+| (비교만) Kanana 1.5 2.1B / Qwen3-4B-Instruct-2507 | Apache-2.0 / Apache-2.0 | 이미지에 넣지 않음 |
 | (제외) LGAI-EXAONE/EXAONE-4.0-1.2B | EXAONE AI Model License(비상업) | 후보에서 뺌 |
 | llama.cpp·llama-cpp-python, FAISS, ONNX Runtime, LangChain, LangGraph, FastAPI | MIT | |
 | Lambda Web Adapter | Apache-2.0 | |
@@ -186,5 +208,5 @@ docs/                    배포 문서
 ## 아직 측정하지 못한 것
 
 - **실제 일기 기준 추천 품질.** 이 저장소의 수치는 모두 지연·크기·JSON 성공률이고, 입력은 직접 쓴 짧은 동작 확인용 문장 6개입니다(성능 평가가 아님). 실제 일기로 재는 방법은 `eval/07_service_eval.ipynb`(Colab, Drive의 일기·라벨 사용)에 준비했지만 아직 돌리지 않았습니다.
-- **AWS Lambda 위에서의 실제 지연·콜드 스타트.** AWS 자격 증명 없이 만들었으므로, 지연은 GitHub 러너에서 컨테이너 CPU·메모리를 Lambda와 비슷하게 제한해 잰 값입니다. 실제 값은 deploy 실행 요약에 나옵니다.
+- **Lambda 지연의 반복 측정.** "AWS Lambda 실측"은 요청 한두 번의 값입니다(무료 사용량을 아끼려고 반복하지 않음).
 - 재순위 모델의 효과 (증류 스크립트는 가짜 데이터로 실행만 확인).

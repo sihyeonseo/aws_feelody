@@ -28,7 +28,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Lambda | 0 (요청이 없으면 과금 없음) | 메모리 GB × 실행 초 × $0.0000166667. **상시 무료: 월 40만 GB-초, 요청 100만 건** | 차단 장치가 하루 3,600초에서 끄므로 최대 3,600초 × 2.94GB × 31일 ≈ 32.8만 GB-초 → 무료 범위 안, **$0** |
 | Function URL | 0 | 추가 요금 없음 | $0 |
-| ECR 이미지 저장 | 이미지 크기(GB) × $0.10/월 | 같음 | **유일한 비용.** 최신 1개만 남기므로 이미지 크기 × $0.10. 측정한 이미지 2.02GB(압축 전) 기준 **월 약 $0.19 이하** |
+| ECR 이미지 저장 | 이미지 크기(GB) × $0.10/월 | 같음 | **유일한 비용.** 최신 1개만 남기므로 이미지 크기 × $0.10. Lambda용 이미지 ECR 압축 크기 1.33GB(실측) 기준 **월 약 $0.13** |
 | CloudWatch 로그 | 거의 0 (7일 보관) | 요청당 몇 줄(원문 없음) | 무료 범위(월 5GB) 안, $0 |
 | CloudWatch 경보 2개, SNS, 차단 함수 | 0 | 경보 10개·SNS 100만 건 상시 무료 | $0 |
 | AWS Budgets | 0 | 예산 알림은 무료 | $0 |
@@ -80,7 +80,8 @@ GitHub 저장소 → **Settings** → **Secrets and variables** → **Actions** 
 | `AWS_DEPLOY_ROLE_ARN` | 1-7에서 복사한 ARN | 예 |
 | `LAMBDA_MEMORY_MB` | 기본 3008. 늘리면 빨라지지만 무료 사용량이 빨리 닳습니다 | 아니오 |
 | `RESERVED_CONCURRENCY` | 기본 2. 배포가 동시성 오류로 실패하면 `0`(아래 문제 해결) | 아니오 |
-| `LLM_KEY` | 이미지에 넣을 LLM. 비우면 Dockerfile 기본값 | 아니오 |
+| `LLM_KEY` | 이미지에 넣을 LLM. 비우면 `gemma-3-1b` (Lambda 3,008MB에 들어가는 크기) | 아니오 |
+| `KOE5_MAX_MB` | KoE5 임베딩 메모리 예산(MB). 비우면 650. 이 크기 이하 int8 방식 중 원본에 가장 가까운 것을 고름 | 아니오 |
 | `AWS_REGION` | 기본 `ap-southeast-2`(시드니). 무료 플랜 계정은 바꾸지 마세요 | 아니오 |
 
 비밀 값(Secrets)은 넣을 것이 없습니다. 역할 ARN은 비밀이 아닙니다.
@@ -135,6 +136,7 @@ Lambda → 함수 `aws-feelody` → **구성** → **동시성** → **편집** 
 | --- | --- | --- |
 | 배포 중 `ReservedConcurrentExecutions ... below its minimum value` | 새 계정은 계정 전체 동시성 한도가 작아(예: 10) 예약 동시성을 걸 수 없음 | 저장소 변수 `RESERVED_CONCURRENCY=0`으로 다시 실행(동시성 상한 없이 배포, 대신 차단 장치·요청 제한만 남음). 한도 상향은 Service Quotas → Lambda → Concurrent executions |
 | `MemorySize` 값 오류 | 새 계정은 함수 메모리가 3,008MB로 제한될 수 있음 | `LAMBDA_MEMORY_MB`를 3008 이하로 |
+| `/recommend`가 수백 초 걸리거나 시간 초과 | 모델 파일 + 실행 메모리가 Lambda 메모리를 넘어 모델을 계속 다시 읽음 | 기본값(작은 모델)으로 다시 배포. `/health`의 `memory_mb`에서 `MemAvailable`이 넉넉한지 확인 |
 | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | main이 아닌 브랜치에서 실행했거나 ARN 오타, 또는 저장소 이름이 다름 | main에서 실행, 변수 값과 준비 스택의 `GitHubRepo` 확인 |
 | 위 오류인데 브랜치·ARN이 맞음 | GitHub가 sub를 `repo:이름@계정번호/저장소@저장소번호:ref:...` 형식으로 보냄 (CloudTrail → 이벤트 기록 → `AssumeRoleWithWebIdentity`의 사용자 이름에서 확인) | 준비 스택 파라미터 `GitHubOwnerId`·`GitHubRepoId`가 그 번호와 같은지 확인 (템플릿은 두 형식을 모두 허용) |
 | 데모가 갑자기 `429`·`503` 같은 오류로 거절 | 차단 장치가 동시성을 0으로 바꿈 (Lambda 동시성 화면에서 확인) | 원인(과다 요청)을 로그에서 확인한 뒤 "다시 켜기" |

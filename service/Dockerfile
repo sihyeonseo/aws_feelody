@@ -38,8 +38,8 @@ ARG FAKE_MODELS=0
 ARG LLM_KEY=qwen3-1.7b
 # 기본 재순위는 passthrough라 cross-encoder를 넣지 않는다(이미지가 작아야 ECR 저장 비용이 준다)
 ARG WITH_RERANKER=0
-# 비우면 품질 기준(평균 코사인 ≥ 0.98, 최소 ≥ 0.95)을 넘는 가장 작은 int8. Lambda용 배포는 int8_all_per_channel(537MB, README 표)로 강제한다
-ARG KOE5_VARIANT=
+# KoE5 int8 고르는 규칙: 0이면 품질 문턱(평균 코사인 ≥ 0.98, 최소 ≥ 0.95), 숫자면 그 크기(MB) 안에서 원본에 가장 가까운 것
+ARG KOE5_MAX_MB=0
 COPY data/song_cards /src/data/song_cards
 COPY service/feelody_service /src/service/feelody_service
 COPY service/scripts /src/service/scripts
@@ -53,7 +53,7 @@ RUN --mount=type=secret,id=ca,required=false \
         /opt/buildenv/bin/pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu && \
         /opt/buildenv/bin/pip install transformers==4.57.1 huggingface_hub onnx sentencepiece protobuf \
             -r /tmp/requirements.txt && \
-        /opt/buildenv/bin/python /src/service/scripts/prepare_models.py --out /opt/models --llm "$LLM_KEY" --koe5-variant "$KOE5_VARIANT" \
+        /opt/buildenv/bin/python /src/service/scripts/prepare_models.py --out /opt/models --llm "$LLM_KEY" --koe5-max-mb "$KOE5_MAX_MB" \
             $( [ "$WITH_RERANKER" = "1" ] && echo --reranker ) && \
         rm -rf /opt/buildenv /root/.cache; \
     fi
