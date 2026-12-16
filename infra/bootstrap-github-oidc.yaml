@@ -17,6 +17,14 @@ Parameters:
   GitHubOwner:
     Type: String
     Default: sihyeonseo
+  GitHubOwnerId:
+    Type: String
+    Default: "131862563"
+    Description: GitHub account numeric id (api.github.com/users/NAME -> id)
+  GitHubRepoId:
+    Type: String
+    Default: "1498894610"
+    Description: GitHub repository numeric id (api.github.com/repos/OWNER/REPO -> id)
   GitHubRepo:
     Type: String
     Default: aws_feelody
@@ -98,7 +106,10 @@ Resources:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 # 이 저장소의 main 브랜치에서 돈 워크플로만. PR·다른 브랜치·다른 저장소는 불가.
                 # OIDC 토큰(id-token: write)을 받는 워크플로는 수동 실행 전용인 deploy.yml 하나뿐이다.
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOwner}/${GitHubRepo}:ref:refs/heads/main
+                # GitHub는 sub에 계정·저장소의 고유 번호를 붙여 보내기도 한다(repo:이름@번호/저장소@번호:...). 두 형식 모두 정확히 일치할 때만.
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubOwner}/${GitHubRepo}:ref:refs/heads/main
+                  - !Sub repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepo}@${GitHubRepoId}:ref:refs/heads/main
       Policies:
         - PolicyName: aws-feelody-deploy
           PolicyDocument:

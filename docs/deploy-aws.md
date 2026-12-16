@@ -136,6 +136,7 @@ Lambda → 함수 `aws-feelody` → **구성** → **동시성** → **편집** 
 | 배포 중 `ReservedConcurrentExecutions ... below its minimum value` | 새 계정은 계정 전체 동시성 한도가 작아(예: 10) 예약 동시성을 걸 수 없음 | 저장소 변수 `RESERVED_CONCURRENCY=0`으로 다시 실행(동시성 상한 없이 배포, 대신 차단 장치·요청 제한만 남음). 한도 상향은 Service Quotas → Lambda → Concurrent executions |
 | `MemorySize` 값 오류 | 새 계정은 함수 메모리가 3,008MB로 제한될 수 있음 | `LAMBDA_MEMORY_MB`를 3008 이하로 |
 | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | main이 아닌 브랜치에서 실행했거나 ARN 오타, 또는 저장소 이름이 다름 | main에서 실행, 변수 값과 준비 스택의 `GitHubRepo` 확인 |
+| 위 오류인데 브랜치·ARN이 맞음 | GitHub가 sub를 `repo:이름@계정번호/저장소@저장소번호:ref:...` 형식으로 보냄 (CloudTrail → 이벤트 기록 → `AssumeRoleWithWebIdentity`의 사용자 이름에서 확인) | 준비 스택 파라미터 `GitHubOwnerId`·`GitHubRepoId`가 그 번호와 같은지 확인 (템플릿은 두 형식을 모두 허용) |
 | 데모가 갑자기 `429`·`503` 같은 오류로 거절 | 차단 장치가 동시성을 0으로 바꿈 (Lambda 동시성 화면에서 확인) | 원인(과다 요청)을 로그에서 확인한 뒤 "다시 켜기" |
 | 첫 요청이 시간 초과 | 콜드 스타트 + 낮은 vCPU | 한 번 더 요청. 계속되면 메모리 상향(무료 사용량이 빨리 닳음) |
 | 배포는 됐는데 이미지가 없다는 오류 | 수명 주기 규칙이 이전 이미지를 지움 (배포 도중 실패한 경우) | deploy를 다시 실행 |
