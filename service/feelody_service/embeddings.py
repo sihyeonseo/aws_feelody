@@ -1,4 +1,4 @@
-"""KoE5(nlpai-lab/KoE5)를 ONNX(int8)로 돌리는 LangChain Embeddings.
+"""KoE5(nlpai-lab/KoE5)를 ONNX(int8, 품질 기준 미달이면 fp32)로 돌리는 LangChain Embeddings.
 
 KoE5는 multilingual-e5-large를 한국어로 더 학습한 모델이라 E5처럼
 질의에는 "query: ", 문서에는 "passage: "를 붙이고 평균 풀링 후 L2 정규화한다.
@@ -23,12 +23,14 @@ def mean_pool(hidden: np.ndarray, mask: np.ndarray) -> np.ndarray:
 
 
 class KoE5OnnxEmbeddings(Embeddings):
-    def __init__(self, model_dir: Path, model_file: str = "model_int8.onnx", max_length: int = 512,
+    def __init__(self, model_dir: Path, model_file: str | None = None, max_length: int = 512,
                  batch_size: int = 16, threads: int = 0):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
         model_dir = Path(model_dir)
+        # 빌드 때 int8이 품질 기준을 넘으면 model_int8.onnx, 못 넘으면 fp32 model.onnx (prepare_models.py)
+        model_file = model_file or ("model_int8.onnx" if (model_dir / "model_int8.onnx").exists() else "model.onnx")
         self.name = f"KoE5-onnx/{model_file}"
         self.tok = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
         self.tok.enable_truncation(max_length=max_length)

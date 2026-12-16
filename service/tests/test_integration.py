@@ -11,7 +11,7 @@ from feelody_service.bench.sanity_inputs import SANITY_INPUTS
 
 MODELS = Path(os.environ.get("FEELODY_MODELS_DIR", "/opt/models"))
 pytestmark = [pytest.mark.integration,
-              pytest.mark.skipif(not (MODELS / "koe5-onnx" / "model_int8.onnx").exists(), reason="실제 모델 없음")]
+              pytest.mark.skipif(not list((MODELS / "koe5-onnx").glob("model*.onnx")), reason="실제 모델 없음")]
 
 
 @pytest.fixture(scope="module")

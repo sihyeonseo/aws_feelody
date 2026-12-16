@@ -66,28 +66,48 @@ def prepare_koe5(out: Path, src: str | None, n_cards: int, cards: list[dict]) ->
     shutil.copy(d / "tokenizer.json", d / "fp32" / "tokenizer.json")
     fp = KoE5OnnxEmbeddings(d / "fp32", model_file="model.onnx")._encode(texts)
     report["torch_vs_onnx_fp32"] = cosine_report(ref, fp)
+    # 작은 것부터 시도하고, 미리 정한 기준(평균 코사인 ≥ 0.98, 최소 ≥ 0.95)을 처음 넘는 것을 쓴다.
+    # 기준을 넘는 int8이 없으면 fp32를 쓴다(크지만 원본과 같다). 기준은 결과를 보기 전에 정했다.
+    variants = [
+        ("int8_all", dict(per_channel=False)),
+        ("int8_all_per_channel", dict(per_channel=True)),
+        # XLM-R 계열은 FFN 출력 층의 활성값 이상치 때문에 동적 양자화 오차가 크다고 알려져 있어 그 층만 fp32로 둔다
+        ("int8_keep_ffn_out_fp32", dict(per_channel=True, exclude_pattern=r"/layer\.\d+/output/dense/")),
+        ("int8_matmul_only", dict(per_channel=True, op_types=["MatMul"])),
+        ("int8_matmul_only_keep_ffn_out_fp32", dict(per_channel=True, op_types=["MatMul"],
+                                                    exclude_pattern=r"/layer\.\d+/output/dense/")),
+    ]
+    S_ref = ref[:len(SANITY_INPUTS)] @ ref[len(SANITY_INPUTS):].T
     chosen = None
-    for per_channel in (False, True):
-        q = quantize_int8(fp32, d / "model_int8.onnx", per_channel=per_channel)
+    for name, kw in variants:
+        q = quantize_int8(fp32, d / "model_int8.onnx", **kw)
         e = KoE5OnnxEmbeddings(d, model_file="model_int8.onnx")._encode(texts)
         r = cosine_report(ref, e)
         # 검색 순위가 얼마나 유지되는지: 동작 확인용 질의마다 표본 카드 안 상위 20개 겹침
-        S_ref, S_q = ref[:len(SANITY_INPUTS)] @ ref[len(SANITY_INPUTS):].T, e[:len(SANITY_INPUTS)] @ e[len(SANITY_INPUTS):].T
+        S_q = e[:len(SANITY_INPUTS)] @ e[len(SANITY_INPUTS):].T
         r["top20_overlap"] = round(float(np.mean([len(set(np.argsort(-a)[:20]) & set(np.argsort(-b)[:20])) / 20
                                                   for a, b in zip(S_ref, S_q)])), 3)
         r["size_mb"] = round(q.stat().st_size / 2**20)
-        report[f"torch_vs_int8_per_channel={per_channel}"] = r
+        report[f"torch_vs_{name}"] = r
+        print(name, r, flush=True)
         if r["mean"] >= 0.98 and r["min"] >= 0.95:
-            chosen = per_channel
+            chosen = name
             break
-    report["int8_per_channel"] = chosen
-    report["passed"] = chosen is not None
+    if chosen is None:
+        # 기준을 넘는 int8이 없음 → fp32 model.onnx (2GB가 넘어 외부 데이터 파일과 함께 옮긴다)
+        (d / "model_int8.onnx").unlink()
+        for f in fp32.parent.glob("*"):
+            if f.name != "tokenizer.json":
+                shutil.move(str(f), str(d / f.name))
+        chosen = "fp32"
+    report["chosen"] = chosen
+    report["chosen_size_mb"] = round(sum(f.stat().st_size for f in d.iterdir()
+                                         if f.is_file() and f.name not in ("tokenizer.json", "check.json")) / 2**20)
+    report["passed"] = True
     shutil.rmtree(d / "fp32")
     shutil.rmtree(d / "hf_tokenizer", ignore_errors=True)
     write_json(d / "check.json", report)
     print("KoE5 ONNX 검증:", report, flush=True)
-    if chosen is None:
-        raise SystemExit("int8 KoE5 임베딩이 원본과 너무 달라 빌드를 멈춥니다 (check.json 참고)")
     return report
 
 
@@ -136,7 +156,7 @@ def main():
         t1 = time.time()
         build_faiss(docs, KoE5OnnxEmbeddings(out / "koe5-onnx"), out / "index")
         manifest["index_build_s"] = round(time.time() - t1, 1)
-        manifest["embeddings"] = f"{KOE5['repo']}@{KOE5['revision'][:8]} ONNX int8"
+        manifest["embeddings"] = f"{KOE5['repo']}@{KOE5['revision'][:8]} ONNX {manifest['koe5_check']['chosen']}"
         sys.path.insert(0, str(HERE))
         from hf_fetch import fetch_gguf, model_license
         manifest["koe5_license"] = model_license(KOE5["repo"])

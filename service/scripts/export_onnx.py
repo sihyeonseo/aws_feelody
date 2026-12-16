@@ -37,10 +37,20 @@ def export_encoder(model_dir: str | Path, out_dir: Path, kind: str = "encoder", 
     return fp32
 
 
-def quantize_int8(fp32: Path, out: Path, per_channel: bool = False) -> Path:
+def quantize_int8(fp32: Path, out: Path, per_channel: bool = False, op_types: list[str] | None = None,
+                  exclude_pattern: str | None = None) -> Path:
+    """동적 int8 양자화. op_types로 양자화할 연산 종류를, exclude_pattern(정규식)으로 fp32로 남길 노드를 고른다."""
+    import re
+
+    import onnx
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
-    quantize_dynamic(str(fp32), str(out), weight_type=QuantType.QInt8, per_channel=per_channel)
+    exclude = []
+    if exclude_pattern:
+        g = onnx.load(str(fp32), load_external_data=False).graph
+        exclude = [n.name for n in g.node if re.search(exclude_pattern, n.name)]
+    quantize_dynamic(str(fp32), str(out), weight_type=QuantType.QInt8, per_channel=per_channel,
+                     op_types_to_quantize=op_types, nodes_to_exclude=exclude or None)
     return out
 
 
