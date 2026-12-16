@@ -1,0 +1,204 @@
+{
+ "source": "model-bench 실행 49754132204 (GitHub 호스티드 러너 4 vCPU, 이미지 job 153272592793). 산출물 다운로드가 막혀 실행 주석(notice)에서 옮김",
+ "inputs": "직접 쓴 동작 확인용 문장 6개 (실제 일기 아님, 품질 평가 아님)",
+ "image": {
+  "image_bytes": 2017119013,
+  "image_gb": 2.02,
+  "note": "docker image inspect Size (러너의 기본 이미지 저장소 기준)"
+ },
+ "integration_tests": "2 passed (실제 모델)",
+ "latency_cpu2_mem3008": {
+  "cpus": 4,
+  "explain": "template",
+  "fallback_count": 0,
+  "llm": "Qwen3-1.7B-Q4_K_M",
+  "load_s": 2.49,
+  "nodes": {
+   "analyze": {
+    "max_ms": 15206,
+    "p50_ms": 9236
+   },
+   "explain": {
+    "max_ms": 0,
+    "p50_ms": 0
+   },
+   "rerank": {
+    "max_ms": 0,
+    "p50_ms": 0
+   },
+   "retrieve": {
+    "max_ms": 274,
+    "p50_ms": 224
+   },
+   "total": {
+    "max_ms": 15446,
+    "p50_ms": 9463
+   }
+  },
+  "peak_rss_mb": 3719,
+  "reranker": "passthrough(retrieval-rrf)",
+  "retries": 0
+ },
+ "latency_cpu4": {
+  "cpus": 4,
+  "explain": "template",
+  "fallback_count": 0,
+  "llm": "Qwen3-1.7B-Q4_K_M",
+  "load_s": 2.4,
+  "nodes": {
+   "analyze": {
+    "max_ms": 10225,
+    "p50_ms": 8532
+   },
+   "explain": {
+    "max_ms": 0,
+    "p50_ms": 0
+   },
+   "rerank": {
+    "max_ms": 0,
+    "p50_ms": 0
+   },
+   "retrieve": {
+    "max_ms": 204,
+    "p50_ms": 127
+   },
+   "total": {
+    "max_ms": 10359,
+    "p50_ms": 8699
+   }
+  },
+  "peak_rss_mb": 3735,
+  "reranker": "passthrough(retrieval-rrf)",
+  "retries": 0
+ },
+ "latency_cpu4_explain_llm": {
+  "cpus": 4,
+  "explain": "llm",
+  "fallback_count": 0,
+  "llm": "Qwen3-1.7B-Q4_K_M",
+  "load_s": 2.43,
+  "nodes": {
+   "analyze": {
+    "max_ms": 11787,
+    "p50_ms": 11160
+   },
+   "explain": {
+    "max_ms": 7450,
+    "p50_ms": 7193
+   },
+   "rerank": {
+    "max_ms": 0,
+    "p50_ms": 0
+   },
+   "retrieve": {
+    "max_ms": 145,
+    "p50_ms": 138
+   },
+   "total": {
+    "max_ms": 19379,
+    "p50_ms": 18530
+   }
+  },
+  "peak_rss_mb": 3590,
+  "reranker": "passthrough(retrieval-rrf)",
+  "retries": 0
+ },
+ "manifest": {
+  "embeddings": "nlpai-lab/KoE5@4123c072 ONNX int8_keep_ffn_out_fp32",
+  "fake": false,
+  "index_build_s": 211,
+  "koe5_check": {
+   "chosen": "int8_keep_ffn_out_fp32",
+   "chosen_size_mb": 825,
+   "export_s": 104.2,
+   "passed": true,
+   "source": {
+    "repo": "nlpai-lab/KoE5",
+    "revision": "4123c07264e930bdbc8ca651cc27201278f60099"
+   },
+   "texts": 306,
+   "torch_vs_int8_all": {
+    "mean": 0.96562,
+    "min": 0.94909,
+    "n": 306,
+    "p05": 0.95849,
+    "size_mb": 536,
+    "top20_overlap": 0.808
+   },
+   "torch_vs_int8_all_per_channel": {
+    "mean": 0.97826,
+    "min": 0.95021,
+    "n": 306,
+    "p05": 0.97068,
+    "size_mb": 537,
+    "top20_overlap": 0.875
+   },
+   "torch_vs_int8_keep_ffn_out_fp32": {
+    "mean": 0.98744,
+    "min": 0.9793,
+    "n": 306,
+    "p05": 0.98346,
+    "size_mb": 825,
+    "top20_overlap": 0.875
+   },
+   "torch_vs_onnx_fp32": {
+    "mean": 1,
+    "min": 1,
+    "n": 306,
+    "p05": 1
+   }
+  },
+  "koe5_license": "mit (base: intfloat/multilingual-e5-large)",
+  "llm": {
+   "file": "Qwen3-1.7B-Q4_K_M.gguf",
+   "key": "qwen3-1.7b",
+   "license": "apache-2.0 (base: Qwen/Qwen3-1.7B)",
+   "origin": "Qwen/Qwen3-1.7B",
+   "origin_license": "apache-2.0 (base: Qwen/Qwen3-1.7B-Base)",
+   "repo": "unsloth/Qwen3-1.7B-GGUF",
+   "size_mb": 1056
+  },
+  "prepare_s": 510.4,
+  "song_cards": 2242
+ },
+ "rie_cpu2": {
+  "first_recommend_since_container_start_s": 20.92,
+  "health": {
+   "body": {
+    "fake_models": false,
+    "models_loaded": false,
+    "status": "ok",
+    "version": "0.1.0"
+   },
+   "s": 2.08,
+   "since_container_start_s": 2.32,
+   "status": 200
+  },
+  "ok": true,
+  "s": [
+   18.59,
+   8.98,
+   10.58
+  ]
+ },
+ "rie_cpu4": {
+  "first_recommend_since_container_start_s": 16.1,
+  "health": {
+   "body": {
+    "fake_models": false,
+    "models_loaded": false,
+    "status": "ok",
+    "version": "0.1.0"
+   },
+   "s": 2.11,
+   "since_container_start_s": 2.29,
+   "status": 200
+  },
+  "ok": true,
+  "s": [
+   13.81,
+   6.49,
+   9.6
+  ]
+ }
+}

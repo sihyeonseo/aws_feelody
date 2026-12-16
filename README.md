@@ -1,0 +1,190 @@
+# aws_feelody — 일기 감정 → K-pop 한 곡 추천 데모
+
+한국어 일기를 쓰면 그 안의 감정을 읽고 어울리는 K-pop 한 곡(과 함께 들어 볼 두 곡)을 추천하는 **서비스 데모**입니다.
+연구는 [sihyeonseo/feelody-recommender](https://github.com/sihyeonseo/feelody-recommender)에서 했고, 이 저장소는 그 결과를
+실제로 돌아가는 서비스로 만드는 엔지니어링을 보여 줍니다.
+
+| 보여 주려는 역량 | 이 저장소에서 |
+| --- | --- |
+| LangChain / LangGraph RAG | `service/feelody_service/graph.py`: analyze → retrieve → rerank → explain 그래프, 검증·재시도·대체 경로, LangChain `EnsembleRetriever`(BM25 + FAISS) |
+| 작은 모델을 CPU에서 | GGUF 소형 LLM(llama.cpp), KoE5 임베딩을 ONNX int8로 변환·검증, 유료 LLM API 없음 |
+| Docker | 다단계 빌드 하나로 로컬 `docker run` · AWS Lambda · Hugging Face Spaces 모두 실행 |
+| AWS 서버리스 배포 | SAM 템플릿(Lambda 컨테이너 + Function URL), 무료 범위 설계, 비용 차단 장치 |
+| CI/CD | GitHub Actions: 푸시마다 테스트·템플릿 검증·컨테이너 실행 확인, 수동 배포는 OIDC(액세스 키 없음) |
+
+## 연구 저장소와의 관계
+
+- [feelody-recommender](https://github.com/sihyeonseo/feelody-recommender): 일기(국립국어원 NIKL 말뭉치)와 가사로 검색·재순위 방법을 비교한 연구. 데이터 준비, 평가 점수표, 실험 기록이 있습니다.
+- **aws_feelody(이 저장소)**: 연구에서 만든 **가사 없는 곡 감정 카드 2,242개**(`data/song_cards/`)와 카드 형식(감정 단어·흐름·정서가·에너지·요약)을 가져와 서비스로 만듭니다. 일기 원문과 가사 원문은 이 저장소에 없습니다.
+- 품질 평가(`eval/07_service_eval.ipynb`)는 연구 저장소의 점수표를 읽기만 해서, 같은 일기에서 연구의 검색 방식과 비교하도록 만들었습니다.
+
+## 구조
+
+```mermaid
+flowchart LR
+  U[브라우저<br/>한국어 데모 페이지] -->|POST /recommend| API[FastAPI<br/>입력 길이·요청 제한]
+  API --> A
+  subgraph G[LangGraph]
+    A[analyze<br/>소형 LLM → 감정 카드 JSON] -->|JSON 검증 실패| A
+    A -->|성공 / 2번 실패 시 원문| R[retrieve<br/>BM25 + KoE5 FAISS<br/>RRF 상위 20]
+    R --> RR[rerank<br/>교체 가능한 인터페이스]
+    RR --> E[explain<br/>템플릿 설명]
+  end
+  E --> API
+  C[(곡 감정 카드 2,242개<br/>가사 없음)] -.-> R
+```
+
+```mermaid
+flowchart LR
+  P[git push / PR] --> CI[ci: 테스트 · cfn-lint · sam validate<br/>가짜 모델 컨테이너 docker run · Lambda RIE]
+  D[deploy 수동 실행] -- OIDC --> AWS[ECR 이미지 → CloudFormation<br/>Lambda + Function URL]
+  H[deploy-hf-space 수동 실행] --> HF[Hugging Face Space<br/>같은 Dockerfile]
+  B[model-bench 수동 실행] --> R[service/bench_results/]
+```
+
+## 노드별 모델과 고른 이유
+
+| 노드 | 모델·방법 | 이유 |
+| --- | --- | --- |
+| analyze | 소형 LLM GGUF Q4_K_M (llama.cpp, CPU). 아래 비교표의 규칙으로 선택 | 일기를 곡 카드와 **같은 형식의 감정 카드**로 바꿔야 카드끼리 비교가 잘 됩니다. JSON 스키마 제약 디코딩 + pydantic 검증, 실패 시 1회 재시도, 그래도 실패하면 일기 원문으로 검색 |
+| retrieve | BM25(글자 bigram) + [KoE5](https://huggingface.co/nlpai-lab/KoE5) ONNX int8 + FAISS, LangChain `EnsembleRetriever`(가중 RRF, BM25 0.3) → 상위 20곡 | KoE5는 한국어 검색용 임베딩. int8로 줄이고 빌드 때 원본(torch)과 코사인 유사도를 검사해 기준(평균 ≥ 0.98, 최소 ≥ 0.95)을 못 넘으면 빌드를 멈춥니다 |
+| rerank | 기본 `passthrough`(검색 순서 유지). `Reranker` 인터페이스로 ONNX cross-encoder를 끼울 수 있음 | 연구에서 재순위의 이득이 아직 확인되지 않아 기본은 끄고, 이미지에도 넣지 않습니다(작은 이미지 = 낮은 저장 비용). `training/distill_reranker.py`로 증류한 모델을 코드 수정 없이 끼울 수 있습니다 |
+| explain | 템플릿 (기본). `FEELODY_EXPLAIN=llm`이면 1위 곡만 LLM 설명 | 가사를 지어내지 않도록 곡 카드의 감정·흐름만 씁니다. 템플릿은 지연이 거의 0 |
+
+## 측정 결과
+
+아래 수치는 모두 **GitHub 호스티드 러너(4 vCPU)** 에서 `model-bench` 워크플로로 잰 값입니다. 입력은 직접 쓴 **동작 확인용 문장 6개**이고 성능(추천 품질) 평가가 아닙니다.
+원자료: [`service/bench_results/`](service/bench_results/). Lambda 위에서는 아직 재지 못했습니다.
+
+### analyze 후보 LLM 비교 (CPU 2개·스레드 2, Lambda 3,008MB ≈ 1.7 vCPU에 맞춤)
+
+선택 규칙(측정 전에 정함): JSON 스키마 모드 성공 100% → analyze p90 ≤ 15초 → 그중 가장 큰 모델. 비상업 라이선스 모델(EXAONE 4.0 1.2B)은 처음부터 뺐습니다.
+
+| 모델 (GGUF Q4_K_M) | 파일 크기 | 원본 라이선스 | JSON 성공 (스키마 제약) | analyze p50 / p90 | JSON 성공 (제약 없음) | 생성 속도 |
+|---|---:|---|---:|---:|---:|---:|
+| **Qwen3-1.7B** ✅ | 1,056MB | Apache-2.0 | 6/6 | **7.6초 / 7.9초** | 6/6 | 10.9 tok/s |
+| Kanana 1.5 2.1B instruct | 1,452MB | Apache-2.0 | 6/6 | 9.6초 / 15.1초 ❌ | 5/6 | 8.7 tok/s |
+| Gemma 3 1B it | 769MB | Gemma Terms of Use | 6/6 | 10.2초 / 14.0초 | 6/6 | 10.7 tok/s |
+| Qwen3-4B-Instruct-2507 | 2,382MB | Apache-2.0 | 6/6 | 15.7초 / 18.7초 ❌ | 6/6 | 5.7 tok/s |
+
+→ **Qwen3-1.7B**: p90 기준을 넘은 모델 중 가장 크고(Kanana는 15.1초로 근소하게 초과), 가장 빠릅니다. 6문장은 아주 작은 표본이라 JSON 성공률 100%는 "깨지지 않음을 확인" 정도의 의미입니다.
+
+### KoE5 임베딩 ONNX 양자화 (빌드 때 자동 검사)
+
+원본(torch) 대비 코사인 유사도 기준(측정 전에 정함): 평균 ≥ 0.98, 최소 ≥ 0.95. 306개 문장(동작 확인용 6 + 곡 카드 300)으로 검사합니다.
+
+| 방식 | 평균 / 최소 코사인 | 상위 20곡 겹침 | 크기 | 결과 |
+|---|---:|---:|---:|---|
+| ONNX fp32 | 1.000 / 1.000 | – | 재지 않음(가장 큼) | 기준 통과(크기 때문에 마지막 대안) |
+| int8 전체 | 0.966 / 0.949 | 0.81 | 536MB | 탈락 |
+| int8 전체, 채널별 | 0.978 / 0.950 | 0.88 | 537MB | 탈락 |
+| **int8, FFN 출력 층만 fp32** ✅ | **0.987 / 0.979** | 0.88 | **825MB** | **통과 → 사용** |
+
+처음 빌드에서는 int8 전체가 기준을 못 넘어 빌드가 멈췄고(이 검사가 의도대로 작동), 기준은 그대로 둔 채 작은 것부터 차례로 시도하도록 바꿨습니다. 동적 양자화 결과는 실행마다 조금 달라서(채널별 평균이 첫 빌드 0.970, 두 번째 0.978) 기준을 넘은 방식을 매 빌드마다 다시 고르고 `koe5-onnx/check.json`에 남깁니다.
+
+### 노드별 지연 (Qwen3-1.7B, 템플릿 설명, 6문장)
+
+| 조건 | analyze p50 / 최대 | retrieve p50 / 최대 | rerank | explain | **전체 p50 / 최대** |
+|---|---:|---:|---:|---:|---:|
+| CPU 2개, 메모리 3,008MB (Lambda 기본 설정에 맞춤) | 9.2초 / 15.2초 | 0.22초 / 0.27초 | 0 | 0 | **9.5초 / 15.4초** |
+| CPU 4개 | 8.5초 / 10.2초 | 0.13초 / 0.20초 | 0 | 0 | 8.7초 / 10.4초 |
+| CPU 4개, explain=llm | 11.2초 / 11.8초 | 0.14초 / 0.15초 | 0 | 7.2초 / 7.5초 | 18.5초 / 19.4초 |
+
+- 시간 대부분은 analyze(LLM 생성)입니다. 검색은 0.3초 미만, 재순위는 passthrough라 0입니다. JSON 재시도·원문 검색 대체는 6문장 모두 0회였습니다.
+- 목표(한 요청 30초 이내)를 세 조건 모두 만족했습니다. LLM 설명을 켜면 약 7초 늘어 기본은 템플릿입니다.
+- 공유 러너라 실행마다 흔들립니다(같은 CPU 4개인데 analyze p50이 8.5초와 11.2초).
+- 모델 로드(같은 프로세스 안): 약 2.4초. 최대 RSS 약 3.6~3.7GB(mmap한 모델 파일 페이지 포함)이고, `--memory 3008m` 제한에서도 문제없이 돌았습니다.
+
+### 콜드 스타트 (Lambda RIE + Lambda Web Adapter, 같은 이미지)
+
+| 조건 | 컨테이너 시작 → `/health` | 컨테이너 시작 → 첫 `/recommend` 완료 | 이어진 요청 |
+|---|---:|---:|---:|
+| CPU 2개, 3,008MB | 2.3초 | 20.9초 | 9.0초, 10.6초 |
+| CPU 4개 | 2.3초 | 16.1초 | 6.5초, 9.6초 |
+
+### 이미지 크기
+
+- 실제 모델 이미지: **2.02GB** (`docker image inspect`, 압축 전). 구성: LLM GGUF 1,056MB + KoE5 ONNX 825MB + 파이썬 실행 환경·FAISS 인덱스·곡 카드 나머지.
+- 가짜 모델 이미지(CI 동작 확인용): 164MB.
+- 줄인 방법: 다단계 빌드(컴파일러·torch·transformers는 빌드 단계에만), 실행 이미지에서 pip·빌드 도구·테스트 폴더·정적 라이브러리 제거와 `.so` strip, 재순위 cross-encoder 제외, LLM 4bit·임베딩 int8.
+
+## 비용 구조 (AWS, 월 예상)
+
+| 항목 | 월 예상 | 근거 |
+|---|---:|---|
+| ECR 이미지 저장 | **약 $0.19 이하** | 2.02GB(= 1.88GiB, 압축 전 크기라 실제 저장 크기는 이보다 작거나 같음) × $0.10/GB-월. 수명 주기 규칙으로 최신 1개만 보관 |
+| Lambda | $0 | 상시 무료 월 40만 GB-초. 비용 차단 장치가 하루 실행 3,600초에서 함수를 끄므로 최대 3,600초 × 2.94GB × 31일 ≈ 32.8만 GB-초 |
+| Function URL, CloudWatch 로그(7일)·경보 2개, SNS, Budgets, 데이터 전송 | $0 | 모두 상시 무료 범위 |
+| GitHub Actions | $0 | 공개 저장소 |
+| **합계** | **약 $0.19/월 이하** | 무료 플랜 크레딧에서 빠지므로 실제 청구는 0. 실제 ECR 크기는 deploy 실행 요약에 나옵니다 |
+
+쉬는 동안 요금이 붙는 것(API Gateway, NAT, ALB, EC2, Fargate, App Runner, SageMaker, RDS, OpenSearch, Bedrock)은 쓰지 않습니다.
+남용 방지: 예약 동시성 2, 일기 2,000자 제한, IP당 1분 6회, 컨테이너당 하루 200회, 실행 시간 차단 장치(1시간 900초·하루 3,600초 초과 시 동시성 0), 월 $1 예산 이메일 알림.
+자세한 내용과 끄는 법·전부 지우는 법은 [docs/deploy-aws.md](docs/deploy-aws.md). 무료 플랜이 끝나면 같은 이미지를 [Hugging Face Spaces](docs/deploy-hf-spaces.md)에 무료로 올릴 수 있습니다.
+
+## 로컬에서 실행하기 (Docker)
+
+```bash
+# 실제 모델 이미지 (Hugging Face에서 모델을 받으므로 처음 빌드는 30분 이상)
+docker build -f service/Dockerfile -t feelody .
+docker run --rm -p 8080:8080 feelody
+# 브라우저에서 http://localhost:8080
+
+# 모델 없이 동작만 확인 (가짜 LLM·가짜 임베딩, 몇 분)
+docker build -f service/Dockerfile --build-arg FAKE_MODELS=1 -t feelody:fake .
+docker run --rm -p 8080:8080 feelody:fake
+
+curl -s localhost:8080/health
+curl -s -H 'content-type: application/json' -d '{"diary":"동작 확인용 문장입니다. 첫 출근이라 긴장했다."}' localhost:8080/recommend
+```
+
+테스트(가짜 모델): `pip install -r service/requirements-dev.txt && cd service && python -m pytest -q`
+
+같은 이미지가 Lambda에서는 [Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter)(`/opt/extensions`)를 통해, Hugging Face Spaces에서는 그냥 8080 포트로 돕니다.
+배포 방법: [docs/deploy-aws.md](docs/deploy-aws.md), [docs/deploy-hf-spaces.md](docs/deploy-hf-spaces.md).
+
+## API
+
+| 경로 | 설명 |
+| --- | --- |
+| `GET /` | 한국어 데모 페이지 ("입력한 일기는 저장하지 않습니다") |
+| `GET /health` | 상태 (모델을 읽지 않으므로 빠름) |
+| `POST /recommend` | `{"diary": "..."}` (10~2,000자) → 1위 곡, 함께 들어 볼 2곡, 일기 감정 카드, 노드별 시간(ms) |
+
+개인정보: 일기는 저장하지 않고 로그에도 남기지 않습니다(로그에는 글자 수·노드별 시간·이벤트만). 입력 형식 오류 응답도 입력값을 돌려주지 않습니다. 테스트와 CI가 로그에 입력 문장이 없는지 확인합니다.
+
+## 저장소 구조
+
+```
+service/                 FastAPI + LangGraph 서비스, Dockerfile, 테스트, 벤치 스크립트
+  feelody_service/       graph.py(노드), llm.py, retrieval.py, embeddings.py, rerank.py, explain.py, app.py
+  scripts/               prepare_models.py(모델 받기·ONNX 변환·검증·FAISS), hf_fetch.py, rie_smoke.py
+  bench_results/         model-bench 워크플로가 커밋한 측정 결과(JSON)
+infra/                   template.yaml(SAM 앱), bootstrap-github-oidc.yaml(OIDC·ECR·예산)
+.github/workflows/       ci, deploy(수동), deploy-hf-space(수동), model-bench(수동)
+eval/                    07_service_eval.ipynb(Colab 품질 측정), run_fake.py(가짜 데이터 실행)
+training/                distill_reranker.py(재순위 모델 증류 → ONNX)
+data/song_cards/         가사 없는 곡 감정 카드 2,242개
+hf-space/                Hugging Face Space 소개 파일
+docs/                    배포 문서
+```
+
+## 모델과 데이터 라이선스
+
+| 구성 요소 | 라이선스 | 비고 |
+|---|---|---|
+| Qwen3-1.7B (GGUF: unsloth/Qwen3-1.7B-GGUF) | Apache-2.0 | analyze LLM. 모델 카드에서 빌드 때 읽어 `manifest.json`에 기록 |
+| nlpai-lab/KoE5 (base: intfloat/multilingual-e5-large) | MIT | 검색 임베딩, ONNX로 변환해 사용 |
+| (비교만) Kanana 1.5 2.1B / Gemma 3 1B / Qwen3-4B-Instruct-2507 | Apache-2.0 / Gemma Terms of Use / Apache-2.0 | 이미지에 넣지 않음 |
+| (제외) LGAI-EXAONE/EXAONE-4.0-1.2B | EXAONE AI Model License(비상업) | 후보에서 뺌 |
+| llama.cpp·llama-cpp-python, FAISS, ONNX Runtime, LangChain, LangGraph, FastAPI | MIT | |
+| Lambda Web Adapter | Apache-2.0 | |
+| 곡 감정 카드 (`data/song_cards/`) | – | 연구 저장소에서 Gemma 4 12B로 만든 카드. 곡 제목·가수·연도와 감정 요약만 있고 가사 원문은 없음 ([data/song_cards/README.md](data/song_cards/README.md)) |
+
+일기 원문(국립국어원 NIKL)과 가사 원문은 이 저장소에 없습니다. 유료 LLM API(Gemini, OpenAI, Bedrock 등)는 쓰지 않습니다.
+
+## 아직 측정하지 못한 것
+
+- **실제 일기 기준 추천 품질.** 이 저장소의 수치는 모두 지연·크기·JSON 성공률이고, 입력은 직접 쓴 짧은 동작 확인용 문장 6개입니다(성능 평가가 아님). 실제 일기로 재는 방법은 `eval/07_service_eval.ipynb`(Colab, Drive의 일기·라벨 사용)에 준비했지만 아직 돌리지 않았습니다.
+- **AWS Lambda 위에서의 실제 지연·콜드 스타트.** AWS 자격 증명 없이 만들었으므로, 지연은 GitHub 러너에서 컨테이너 CPU·메모리를 Lambda와 비슷하게 제한해 잰 값입니다. 실제 값은 deploy 실행 요약에 나옵니다.
+- 재순위 모델의 효과 (증류 스크립트는 가짜 데이터로 실행만 확인).

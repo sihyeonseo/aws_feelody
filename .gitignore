@@ -8,3 +8,4 @@ service/models/
 *.onnx
 bench_out/
 .aws-sam/
+aws-lambda-rie
