@@ -16,7 +16,8 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 env:
-  AWS_REGION: ap-northeast-2
+  # 무료 플랜 계정은 프로젝트에 정해진 리전(이 계정은 시드니)만 쓸 수 있다. 바꾸려면 저장소 변수 AWS_REGION.
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-2' }}
   STACK_NAME: aws-feelody-app
   ECR_REPOSITORY: aws-feelody
 

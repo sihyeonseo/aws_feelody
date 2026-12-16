@@ -1,6 +1,8 @@
 # AWS에 배포하기 (무료 범위)
 
-이 문서대로 하면 GitHub Actions가 데모를 AWS Lambda(서울 리전)에 올립니다.
+이 문서대로 하면 GitHub Actions가 데모를 AWS Lambda(시드니 리전 ap-southeast-2)에 올립니다.
+
+> **리전**: AWS 무료 플랜 계정은 프로젝트에 정해진 리전 하나만 쓸 수 있고(이 계정은 시드니), 서울 등 다른 리전은 플랜을 업그레이드해야 합니다. 그래서 시드니에 배포합니다. 업그레이드한 계정이라면 저장소 변수 `AWS_REGION`으로 바꿀 수 있습니다.
 
 > **꼭 지킬 것**
 > - AWS 계정을 **유료 플랜으로 업그레이드하지 마세요.** 무료 플랜은 크레딧이 끝나거나 기간(2027-06-07)이 지나면 계정이 닫힐 뿐 돈이 청구되지 않습니다. 업그레이드하면 그때부터 실제 청구가 됩니다.
@@ -51,7 +53,7 @@ flowchart LR
 ## 1. 준비 스택 만들기 (AWS 콘솔, 약 3분)
 
 1. 이 저장소의 [`infra/bootstrap-github-oidc.yaml`](../infra/bootstrap-github-oidc.yaml)을 내 컴퓨터에 내려받습니다 (GitHub 파일 화면 오른쪽 위 다운로드 버튼).
-2. [AWS 콘솔](https://console.aws.amazon.com/)에 로그인하고, 오른쪽 위 리전을 **아시아 태평양(서울) ap-northeast-2**로 바꿉니다.
+2. [AWS 콘솔](https://console.aws.amazon.com/)에 로그인하고, 오른쪽 위 리전이 **아시아 태평양(시드니) ap-southeast-2**인지 확인합니다(무료 플랜은 이 리전만 쓸 수 있음).
 3. **CloudFormation** → **스택 생성** → **새 리소스 사용(표준)**.
 4. **기존 템플릿 선택** → **템플릿 파일 업로드** → 1번 파일 선택 → 다음.
 5. 스택 이름: `aws-feelody-bootstrap`. 파라미터:
@@ -79,6 +81,7 @@ GitHub 저장소 → **Settings** → **Secrets and variables** → **Actions** 
 | `LAMBDA_MEMORY_MB` | 기본 3008. 늘리면 빨라지지만 무료 사용량이 빨리 닳습니다 | 아니오 |
 | `RESERVED_CONCURRENCY` | 기본 2. 배포가 동시성 오류로 실패하면 `0`(아래 문제 해결) | 아니오 |
 | `LLM_KEY` | 이미지에 넣을 LLM. 비우면 Dockerfile 기본값 | 아니오 |
+| `AWS_REGION` | 기본 `ap-southeast-2`(시드니). 무료 플랜 계정은 바꾸지 마세요 | 아니오 |
 
 비밀 값(Secrets)은 넣을 것이 없습니다. 역할 ARN은 비밀이 아닙니다.
 
@@ -90,7 +93,7 @@ GitHub 저장소 → **Settings** → **Secrets and variables** → **Actions** 
 
 ## 4. 주소 확인
 
-- Actions 실행 화면 아래 **Summary**에 `주소: https://xxxx.lambda-url.ap-northeast-2.on.aws/`, ECR 이미지 크기와 월 저장 비용, 첫 요청 시간이 나옵니다.
+- Actions 실행 화면 아래 **Summary**에 `주소: https://xxxx.lambda-url.ap-southeast-2.on.aws/`, ECR 이미지 크기와 월 저장 비용, 첫 요청 시간이 나옵니다.
 - 또는 CloudFormation → `aws-feelody-app` → **출력** → `FunctionUrl`.
 - 주소를 열면 한국어 데모 페이지가 나옵니다. 첫 요청은 컨테이너가 뜨고 모델을 읽느라 오래 걸립니다(콜드 스타트).
 
@@ -118,7 +121,7 @@ Lambda → 함수 `aws-feelody` → **구성** → **동시성** → **편집** 
 1. **앱 스택 삭제**: CloudFormation → `aws-feelody-app` 선택 → **삭제**. Lambda 함수, Function URL, 로그 그룹, 경보, SNS, 차단 함수가 지워집니다. `DELETE_COMPLETE`까지 기다립니다.
 2. **ECR 비우기**: ECR(Elastic Container Registry) → 리포지토리 `aws-feelody` → 이미지 전체 선택 → **삭제**. (준비 스택을 지우면 함께 지워지지만, 확실히 하려고 먼저 비웁니다.)
 3. **준비 스택 삭제**: CloudFormation → `aws-feelody-bootstrap` → **삭제**. ECR 저장소, 배포 역할, 차단 함수 역할, 예산 알림, OIDC 공급자(`CreateOIDCProvider=true`로 만들었다면)가 지워집니다.
-4. **남은 것 확인** (모두 서울 리전에서):
+4. **남은 것 확인** (모두 시드니 리전에서):
    - Lambda 함수 목록에 `aws-feelody`로 시작하는 것이 없는지
    - ECR 리포지토리 목록에 `aws-feelody`가 없는지
    - CloudWatch → 로그 그룹에 `/aws/lambda/aws-feelody`로 시작하는 것이 없는지 (있으면 선택해 삭제)
