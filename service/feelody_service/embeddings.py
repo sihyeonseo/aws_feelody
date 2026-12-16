@@ -38,6 +38,8 @@ class KoE5OnnxEmbeddings(Embeddings):
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads or (os.cpu_count() or 1)
         so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        # 메모리 아레나를 끄면 한 번 쓴 버퍼를 붙잡아 두지 않는다 (Lambda 3,008MB 안에 모델 파일이 함께 들어가야 함)
+        so.enable_cpu_mem_arena = False
         self.sess = ort.InferenceSession(str(model_dir / model_file), so, providers=["CPUExecutionProvider"])
         self.input_names = {i.name for i in self.sess.get_inputs()}
         self.batch_size = batch_size

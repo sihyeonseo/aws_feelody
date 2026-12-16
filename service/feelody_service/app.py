@@ -24,6 +24,22 @@ from .config import Settings
 from .graph import Recommender, load_components
 from .schemas import RecommendRequest, RecommendResponse, Song
 
+
+def memory_mb() -> dict:
+    """/proc에서 읽은 메모리(MB). Lambda처럼 로그 보기가 어려운 곳에서 메모리 부족을 확인하려고 둔다.
+    rss_anon은 프로세스가 직접 잡은 메모리, rss_file은 mmap한 모델 파일 중 지금 메모리에 올라온 부분이다."""
+    out: dict = {}
+    for path, keys in (("/proc/self/status", ("VmRSS", "VmHWM", "RssAnon", "RssFile")),
+                       ("/proc/meminfo", ("MemTotal", "MemAvailable", "Cached"))):
+        try:
+            for line in Path(path).read_text().splitlines():
+                k, _, v = line.partition(":")
+                if k in keys:
+                    out[k] = int(v.split()[0]) // 1024
+        except OSError:
+            pass
+    return out
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("feelody.api")
 STATIC = Path(__file__).parent / "static"
@@ -103,7 +119,7 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
     @app.get("/health")
     def health():
         return {"status": "ok", "version": __version__, "models_loaded": app.state.recommender is not None,
-                "fake_models": s.fake_models}
+                "fake_models": s.fake_models, "memory_mb": memory_mb()}
 
     @app.get("/", response_class=HTMLResponse)
     def index():

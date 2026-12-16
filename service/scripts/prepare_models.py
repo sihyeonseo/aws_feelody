@@ -49,7 +49,7 @@ def torch_embed(model_dir, texts, batch=16):
     return np.concatenate(out)
 
 
-def prepare_koe5(out: Path, src: str | None, n_cards: int, cards: list[dict]) -> dict:
+def prepare_koe5(out: Path, src: str | None, n_cards: int, cards: list[dict], force: str | None = None) -> dict:
     from feelody_service.embeddings import KoE5OnnxEmbeddings
     if src is None:
         from huggingface_hub import snapshot_download
@@ -77,6 +77,12 @@ def prepare_koe5(out: Path, src: str | None, n_cards: int, cards: list[dict]) ->
         ("int8_matmul_only_keep_ffn_out_fp32", dict(per_channel=True, op_types=["MatMul"],
                                                     exclude_pattern=r"/layer\.\d+/output/dense/")),
     ]
+    if force:
+        # 메모리가 작은 곳(Lambda 3,008MB)용: 품질 기준과 상관없이 정한 방식을 쓰고, 측정값은 그대로 기록한다
+        variants = [v for v in variants if v[0] == force]
+        if not variants:
+            raise SystemExit(f"알 수 없는 --koe5-variant: {force}")
+        report["forced"] = force
     S_ref = ref[:len(SANITY_INPUTS)] @ ref[len(SANITY_INPUTS):].T
     chosen = None
     for name, kw in variants:
@@ -90,7 +96,8 @@ def prepare_koe5(out: Path, src: str | None, n_cards: int, cards: list[dict]) ->
         r["size_mb"] = round(q.stat().st_size / 2**20)
         report[f"torch_vs_{name}"] = r
         print(name, r, flush=True)
-        if r["mean"] >= 0.98 and r["min"] >= 0.95:
+        r["meets_threshold"] = r["mean"] >= 0.98 and r["min"] >= 0.95
+        if r["meets_threshold"] or force:
             chosen = name
             break
     if chosen is None:
@@ -103,7 +110,7 @@ def prepare_koe5(out: Path, src: str | None, n_cards: int, cards: list[dict]) ->
     report["chosen"] = chosen
     report["chosen_size_mb"] = round(sum(f.stat().st_size for f in d.iterdir()
                                          if f.is_file() and f.name not in ("tokenizer.json", "check.json")) / 2**20)
-    report["passed"] = True
+    report["passed"] = bool(report.get(f"torch_vs_{chosen}", {}).get("meets_threshold", chosen == "fp32"))
     shutil.rmtree(d / "fp32")
     shutil.rmtree(d / "hf_tokenizer", ignore_errors=True)
     write_json(d / "check.json", report)
@@ -139,6 +146,7 @@ def main():
     ap.add_argument("--koe5-src", help="이미 받은 KoE5 폴더 (테스트용)")
     ap.add_argument("--reranker", action="store_true", help="공개 cross-encoder도 ONNX로 넣기")
     ap.add_argument("--check-cards", type=int, default=300)
+    ap.add_argument("--koe5-variant", default="", help="품질 기준 대신 이 int8 방식을 강제 (예: int8_all)")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -151,7 +159,7 @@ def main():
         build_faiss(docs, HashEmbeddings(), out / "index")
         manifest["embeddings"] = "hash-bigram-256 (가짜)"
     else:
-        manifest["koe5_check"] = prepare_koe5(out, a.koe5_src, a.check_cards, cards)
+        manifest["koe5_check"] = prepare_koe5(out, a.koe5_src, a.check_cards, cards, a.koe5_variant or None)
         from feelody_service.embeddings import KoE5OnnxEmbeddings
         t1 = time.time()
         build_faiss(docs, KoE5OnnxEmbeddings(out / "koe5-onnx"), out / "index")
