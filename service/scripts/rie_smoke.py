@@ -1,7 +1,8 @@
 """Lambda Runtime Interface Emulator(RIE)로 띄운 컨테이너에 Function URL 이벤트를 보내 본다.
 
-    docker run -d -p 9000:8080 -v $PWD/aws-lambda-rie:/rie:ro --entrypoint /rie <image> \
-        /opt/venv/bin/python -m awslambdaric feelody_service.app.handler
+    # 앱은 8000 포트, Lambda Web Adapter(/opt/extensions)가 RIE의 이벤트를 앱으로 넘긴다
+    docker run -d -p 9000:8080 -e PORT=8000 -e AWS_LWA_PORT=8000 -v $PWD/aws-lambda-rie:/rie:ro --entrypoint /rie <image> \
+        sh -c 'exec uvicorn feelody_service.app:app --host 0.0.0.0 --port 8000'
     python service/scripts/rie_smoke.py --url http://localhost:9000 --out rie.json [--started <epoch>]
 
 출력: /health·/recommend 응답 코드, 첫 요청(콜드 스타트)과 이후 요청 시간. 입력은 동작 확인용 문장.

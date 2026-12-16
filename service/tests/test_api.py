@@ -55,17 +55,25 @@ def test_rate_limit(client):
     assert codes[:3] == [200, 200, 200] and codes[3] == 429
 
 
-def test_lambda_handler_function_url_event(tmp_path, monkeypatch):
-    """Function URL(페이로드 2.0) 이벤트를 Mangum 핸들러가 처리하는지."""
-    import json
+def test_rate_limit_uses_last_forwarded_ip(client):
+    """Function URL·Spaces 프록시가 붙인 맨 뒤 IP로 센다. 앞쪽 값을 바꿔도 제한을 피할 수 없다."""
+    codes = [client.post("/recommend", json={"diary": DIARY},
+                         headers={"x-forwarded-for": f"10.0.0.{i}, 203.0.113.7"}).status_code for i in range(4)]
+    assert codes == [200, 200, 200, 429]
+    other = client.post("/recommend", json={"diary": DIARY}, headers={"x-forwarded-for": "198.51.100.1"})
+    assert other.status_code == 200
 
-    import feelody_service.app as appmod
+
+def test_daily_limit(tmp_path, monkeypatch):
     monkeypatch.setenv("FEELODY_MODELS_DIR", str(tmp_path))
-    monkeypatch.setattr(appmod, "app", create_app(Settings()))
-    if hasattr(appmod, "_mangum"):
-        monkeypatch.delattr(appmod, "_mangum")
-    ev = {"version": "2.0", "rawPath": "/health", "rawQueryString": "", "headers": {"host": "x.lambda-url.aws"},
-          "requestContext": {"http": {"method": "GET", "path": "/health", "sourceIp": "1.2.3.4", "protocol": "HTTP/1.1"},
-                             "domainName": "x.lambda-url.aws", "requestId": "r"}, "isBase64Encoded": False}
-    out = appmod.handler(ev, type("C", (), {"aws_request_id": "r"})())
-    assert out["statusCode"] == 200 and json.loads(out["body"])["status"] == "ok"
+    monkeypatch.setenv("FEELODY_DAILY_LIMIT", "2")
+    c = TestClient(create_app(Settings()))
+    codes = [c.post("/recommend", json={"diary": DIARY}, headers={"x-forwarded-for": f"198.51.100.{i}"}).status_code
+             for i in range(3)]
+    assert codes == [200, 200, 429]
+
+
+def test_invalid_input_does_not_consume_quota(client):
+    for _ in range(5):
+        assert client.post("/recommend", json={"diary": "짧다"}).status_code == 422
+    assert client.post("/recommend", json={"diary": DIARY}).status_code == 200

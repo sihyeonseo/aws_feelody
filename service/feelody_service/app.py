@@ -1,4 +1,7 @@
-"""FastAPI 앱. 로컬은 uvicorn, AWS Lambda는 Mangum 핸들러(`handler`)로 실행한다.
+"""FastAPI 앱. 어디서나 uvicorn으로 실행한다.
+
+- 로컬·Hugging Face Spaces: uvicorn이 8080 포트에서 바로 받는다.
+- AWS Lambda: Lambda Web Adapter가 Function URL 요청을 같은 8080 포트로 넘긴다(코드 차이 없음).
 
 개인정보: 일기 원문은 저장하지도, 로그에 남기지도 않는다. 로그에는 글자 수와 노드별 시간만 남는다.
 """
@@ -28,12 +31,28 @@ MAX_BODY_BYTES = 32_000
 
 
 class RateLimiter:
-    """IP별 1분 창 요청 제한(컨테이너 메모리 안에서만). 전체 상한은 Lambda 동시성으로 막는다."""
+    """요청 제한(컨테이너 메모리 안에서만): IP별 1분 창 + 컨테이너 하나의 하루 총량.
 
-    def __init__(self, per_minute: int):
-        self.per_minute = per_minute
+    전체 상한은 Lambda 예약 동시성(2)과 CloudWatch 경보로 막는다(infra/template.yaml).
+    """
+
+    def __init__(self, per_minute: int, per_day: int = 0):
+        self.per_minute, self.per_day = per_minute, per_day
         self.hits: dict[str, deque] = defaultdict(deque)
+        self.day: tuple[int, int] = (0, 0)  # (UTC 날짜 번호, 오늘 받은 요청 수)
         self.lock = threading.Lock()
+
+    def allow_daily(self) -> bool:
+        if self.per_day <= 0:
+            return True
+        today = int(time.time() // 86400)
+        with self.lock:
+            d, n = self.day
+            n = n if d == today else 0
+            if n >= self.per_day:
+                return False
+            self.day = (today, n + 1)
+            return True
 
     def allow(self, key: str) -> bool:
         now = time.monotonic()
@@ -49,12 +68,20 @@ class RateLimiter:
             return True
 
 
+def client_ip(request: Request) -> str:
+    """Function URL·Spaces 프록시는 실제 IP를 X-Forwarded-For 맨 뒤에 붙인다(앞쪽은 클라이언트가 조작할 수 있음)."""
+    xff = request.headers.get("x-forwarded-for", "")
+    if xff.strip():
+        return xff.split(",")[-1].strip()
+    return request.client.host if request.client else "unknown"
+
+
 def create_app(settings: Settings | None = None, recommender: Recommender | None = None) -> FastAPI:
     s = settings or Settings()
     app = FastAPI(title="Feelody", version=__version__, docs_url=None, redoc_url=None)
     app.state.settings = s
     app.state.recommender = recommender
-    app.state.limiter = RateLimiter(s.rate_per_minute)
+    app.state.limiter = RateLimiter(s.rate_per_minute, s.daily_limit)
     load_lock = threading.Lock()
 
     def get_recommender() -> Recommender:
@@ -88,14 +115,15 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
         rid = uuid.uuid4().hex[:12]
         if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
             raise HTTPException(413, "요청이 너무 큽니다.")
-        client = request.client.host if request.client else "unknown"
-        if not app.state.limiter.allow(client):
-            raise HTTPException(429, "요청이 너무 잦습니다. 1분 뒤에 다시 시도해 주세요.")
         diary = req.diary.strip()
         if len(diary) < s.min_chars:
             raise HTTPException(422, f"일기를 {s.min_chars}자 이상 써 주세요.")
         if len(diary) > s.max_chars:
             raise HTTPException(413, f"일기는 {s.max_chars}자까지 입력할 수 있습니다.")
+        if not app.state.limiter.allow(client_ip(request)):
+            raise HTTPException(429, "요청이 너무 잦습니다. 1분 뒤에 다시 시도해 주세요.")
+        if not app.state.limiter.allow_daily():
+            raise HTTPException(429, "오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해 주세요.")
         out = get_recommender().recommend(diary)
         songs = [Song(card_id=r["card_id"], title=r["title"], artist=r["artist"], year=r.get("year"),
                       emotions=r["emotions"], arc=r["arc"], score=round(r["rerank_score"], 6), reason=r["reason"])
@@ -113,13 +141,3 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
 
 app = create_app()
 
-
-def handler(event, context):  # AWS Lambda 진입점
-    from mangum import Mangum
-
-    global _mangum
-    try:
-        _mangum
-    except NameError:
-        _mangum = Mangum(app, lifespan="off")
-    return _mangum(event, context)

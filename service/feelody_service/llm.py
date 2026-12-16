@@ -1,6 +1,6 @@
 """analyze·explain 노드에서 쓰는 작은 LLM (llama.cpp, CPU).
 
-- 프롬프트는 곡 카드를 만들 때 쓴 것(research/llm-reranking/src/emotion_cards.py)과 같은 형식이다.
+- 프롬프트는 곡 카드를 만들 때 쓴 것(연구 저장소 feelody-recommender의 research/llm-reranking/src/emotion_cards.py)과 같은 형식이다.
   곡 카드와 일기 카드가 같은 말투·필드를 가져야 카드끼리 비교하는 검색이 잘 된다.
 - llama.cpp의 JSON 스키마 제약 디코딩을 켜서 JSON이 깨질 확률을 줄이고, pydantic으로 한 번 더 검증한다.
 """

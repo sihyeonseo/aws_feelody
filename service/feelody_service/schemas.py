@@ -49,7 +49,7 @@ CARD_JSON_SCHEMA = {
 
 
 def card_text(c: dict | EmotionCard) -> str:
-    """검색에 쓰는 카드 문장. research/llm-reranking/src/exp03.py 의 card_text와 같다."""
+    """검색에 쓰는 카드 문장. 연구 저장소 feelody-recommender의 research/llm-reranking/src/exp03.py card_text와 같다."""
     if isinstance(c, EmotionCard):
         c = c.model_dump()
     return f"{', '.join(c['emotions'])}. {c['arc']} {c['summary']}"

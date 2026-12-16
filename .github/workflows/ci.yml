@@ -1,6 +1,9 @@
-# PR 검사: 단위·API 테스트(가짜 모델), 템플릿 검증, 가짜 모델 컨테이너를 Lambda RIE로 실행, 학습·평가 스크립트 가짜 데이터 실행
+# 푸시·PR 검사 (공개 저장소라 GitHub Actions 무료): 테스트(가짜 모델), 템플릿 검증,
+# 가짜 모델 컨테이너를 docker run / Lambda RIE + Lambda Web Adapter 로 실행, 학습·평가 스크립트 가짜 데이터 실행
 name: ci
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -14,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -29,8 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install cfn-lint==1.58.0 aws-sam-cli==1.175.0
@@ -44,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
@@ -55,13 +58,28 @@ jobs:
           build-args: FAKE_MODELS=1
           cache-from: type=gha,scope=feelody-fake
           cache-to: type=gha,scope=feelody-fake,mode=max
-      - name: Lambda RIE로 /health, /recommend 호출
+      - name: 이미지 크기 (가짜 모델)
+        run: docker image inspect feelody:fake --format '{{.Size}}' | awk '{printf "::notice title=fake image::%.0f MB\n", $1/1e6}'
+      - name: docker run (로컬·Spaces와 같은 방식, uid 1000 + 읽기 전용 파일 시스템)
+        run: |
+          docker run -d --name app -p 8080:8080 --user 1000 --read-only --tmpfs /tmp feelody:fake
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done; echo
+          curl -sf localhost:8080/ | grep -q "입력한 일기는 저장하지 않습니다"
+          curl -sf -H 'content-type: application/json' \
+            -d '{"diary":"동작 확인용 문장입니다. 기말시험이 끝나서 홀가분하다."}' localhost:8080/recommend | tee rec.json
+          grep -q '"top"' rec.json
+          docker logs app > app.log 2>&1; cat app.log
+          ! grep -q "기말시험" app.log
+          docker rm -f app
+      - name: Lambda RIE + Lambda Web Adapter 로 /health, /recommend 호출
         run: |
           curl -sSLo aws-lambda-rie https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/latest/download/aws-lambda-rie
           chmod +x aws-lambda-rie
-          docker run -d --name rie -p 9000:8080 -v $PWD/aws-lambda-rie:/rie:ro --entrypoint /rie feelody:fake \
-            /opt/venv/bin/python -m awslambdaric feelody_service.app.handler
-          python3 service/scripts/rie_smoke.py --url http://localhost:9000
+          # RIE가 8080을 쓰므로 앱과 어댑터는 8000 포트로. 어댑터는 /opt/extensions 에서 확장으로 뜬다.
+          docker run -d --name rie -p 9000:8080 -e PORT=8000 -e AWS_LWA_PORT=8000 --read-only --tmpfs /tmp \
+            -v $PWD/aws-lambda-rie:/rie:ro --entrypoint /rie feelody:fake \
+            sh -c 'exec uvicorn feelody_service.app:app --host 0.0.0.0 --port 8000 --no-access-log'
+          python3 service/scripts/rie_smoke.py --url http://localhost:9000 || { docker logs rie; exit 1; }
           docker logs rie > rie.log 2>&1
           ! grep -q "기말시험" rie.log
 
@@ -69,8 +87,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: |
@@ -78,7 +96,7 @@ jobs:
           pip install -r service/requirements.txt -r training/requirements.txt pandas nbformat nbclient ipykernel
       - name: 재순위 증류 스크립트 (가짜 데이터, 작은 무작위 모델)
         run: python training/distill_reranker.py --fake --out /tmp/reranker
-      - name: 07 평가 노트북 (가짜 데이터)
+      - name: 07 평가 노트북 (가짜 데이터, 점수표는 연구 저장소 feelody-recommender 에서 읽기만)
         env:
           FEELODY_NOTEBOOK_FAKE: "1"
-        run: python research/llm-reranking/notebooks/run_fake.py
+        run: python eval/run_fake.py

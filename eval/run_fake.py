@@ -1,6 +1,6 @@
 """07 노트북을 가짜 데이터로 끝까지 실행해 본다 (CI용). 저장소의 노트북 파일은 바꾸지 않는다.
 
-    FEELODY_NOTEBOOK_FAKE=1 python research/llm-reranking/notebooks/run_fake.py
+    FEELODY_NOTEBOOK_FAKE=1 python eval/run_fake.py
 """
 import os
 import sys
@@ -11,7 +11,7 @@ import nbformat
 from nbclient import NotebookClient
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
+REPO = HERE.parent
 os.environ["FEELODY_NOTEBOOK_FAKE"] = "1"
 os.environ.setdefault("FEELODY_REPO", str(REPO))
 os.environ.setdefault("FEELODY_FAKE_OUT", tempfile.mkdtemp(prefix="feelody_nb_"))

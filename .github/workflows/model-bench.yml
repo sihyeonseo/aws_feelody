@@ -1,4 +1,4 @@
-# 실제 모델로 재는 벤치마크 (GitHub 호스티드 러너, 4 vCPU). 동작 확인용 문장만 쓰며 품질 평가가 아니다.
+# 수동 실행 전용. 실제 모델로 재는 벤치마크 (GitHub 호스티드 러너, 4 vCPU). 동작 확인용 문장만 쓰며 품질 평가가 아니다.
 #  1) analyze 후보 LLM 비교 (지연, JSON 성공률) → 규칙대로 하나 선택
 #  2) 선택한 모델로 실제 이미지 빌드 → 크기, 통합 테스트, 노드별 지연(2·4 vCPU), RIE 콜드 스타트
 #  3) 결과 JSON을 service/bench_results/ 에 커밋
@@ -14,32 +14,25 @@ on:
         description: "LLM 비교를 건너뛰기"
         type: boolean
         default: false
-  push:
-    branches: [feature/langgraph-rag-aws]
-    paths:
-      - service/feelody_service/bench/**
-      - service/scripts/prepare_models.py
-      - service/Dockerfile
-      - .github/workflows/model-bench.yml
 permissions:
   contents: write
 concurrency:
-  group: model-bench-${{ github.ref }}
+  group: model-bench
   cancel-in-progress: true
 env:
   LLAMA_CMAKE_ARGS: "-DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF"
 
 jobs:
   llm-compare:
-    # 커밋 메시지에 [skip-compare]가 있으면 건너뛰고 service/bench_results/llm_compare.json 의 선택을 쓴다
-    if: ${{ !inputs.skip_compare && !contains(github.event.head_commit.message, '[skip-compare]') }}
+    # skip_compare면 건너뛰고 service/bench_results/llm_compare.json 의 선택을 쓴다
+    if: ${{ !inputs.skip_compare }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     outputs:
       chosen: ${{ steps.cmp.outputs.chosen }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: 의존성 (llama.cpp CPU 빌드 포함)
@@ -55,7 +48,8 @@ jobs:
         run: |
           mkdir -p bench_out
           cd service
-          python -m feelody_service.bench.llm_compare --models /mnt/llm --out ../bench_out/llm_compare.json | tee ../bench_out/llm_compare.md
+          # Lambda 3,008MB(약 1.7 vCPU)에 가깝게 CPU 2개만 쓴다
+          taskset -c 0,1 python -m feelody_service.bench.llm_compare --models /mnt/llm --threads 2 --out ../bench_out/llm_compare.json | tee ../bench_out/llm_compare.md
           cp /mnt/llm/fetched.json ../bench_out/llm_fetched.json
           echo "chosen=$(jq -r '.chosen // empty' ../bench_out/llm_compare.json)" >> "$GITHUB_OUTPUT"
           cat ../bench_out/llm_compare.md >> "$GITHUB_STEP_SUMMARY"
@@ -72,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 이미지에 넣을 LLM 결정
         run: |
           KEY="${{ inputs.llm_key || needs.llm-compare.outputs.chosen }}"
@@ -102,8 +96,11 @@ jobs:
           cat bench_out/image_size.json bench_out/manifest.json
           echo "::notice title=image::$(jq -c . bench_out/image_size.json) llm=$LLM_KEY"
           echo "::notice title=manifest::$(jq -c . bench_out/manifest.json)"
-      - name: 통합 테스트 (실제 모델)
-        run: docker run --rm --entrypoint /opt/venv/bin/python feelody:bench -m pytest -q -m integration tests
+      - name: 통합 테스트 (실제 모델, pytest는 이미지 밖에서 넣는다)
+        run: |
+          pip install --target /tmp/pt pytest==9.2.0
+          docker run --rm -v /tmp/pt:/pt:ro -v $PWD/service/tests:/var/task/tests:ro -v $PWD/service/pytest.ini:/var/task/pytest.ini:ro \
+            -e PYTHONPATH=/pt --entrypoint /opt/venv/bin/python feelody:bench -m pytest -q -p no:cacheprovider -m integration tests
       - name: 노드별 지연
         run: |
           run() { name=$1; shift; docker run --rm "$@" -v $PWD/bench_out:/out --entrypoint /opt/venv/bin/python feelody:bench \
@@ -115,15 +112,16 @@ jobs:
           for f in bench_out/latency_*.json; do
             echo "::notice title=$(basename $f .json)::$(jq -c '{cpus, load_s, llm, reranker, explain, nodes, fallback_count, retries, peak_rss_mb}' $f)"
           done
-      - name: RIE 콜드 스타트
+      - name: RIE + Lambda Web Adapter 콜드 스타트
         run: |
           curl -sSLo aws-lambda-rie https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/latest/download/aws-lambda-rie
           chmod +x aws-lambda-rie
           for spec in "2 3008m" "4 10g"; do
             set -- $spec
             T=$(date +%s.%N)
-            docker run -d --name rie --cpus $1 --memory $2 -p 9000:8080 -v $PWD/aws-lambda-rie:/rie:ro --entrypoint /rie feelody:bench \
-              /opt/venv/bin/python -m awslambdaric feelody_service.app.handler
+            docker run -d --name rie --cpus $1 --memory $2 -p 9000:8080 -e PORT=8000 -e AWS_LWA_PORT=8000 --read-only --tmpfs /tmp \
+              -v $PWD/aws-lambda-rie:/rie:ro --entrypoint /rie feelody:bench \
+              sh -c 'exec uvicorn feelody_service.app:app --host 0.0.0.0 --port 8000 --no-access-log'
             python3 service/scripts/rie_smoke.py --started $T --out bench_out/rie_cpu$1.json || true
             docker stats --no-stream --format '{{json .}}' rie > bench_out/rie_cpu$1_stats.json || true
             docker logs rie > bench_out/rie_cpu$1.log 2>&1
@@ -143,13 +141,13 @@ jobs:
     if: ${{ always() && (needs.image.result == 'success' || needs.llm-compare.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.ref }}
       - uses: actions/download-artifact@v4
         with:
           path: art
-      - name: 결과 커밋
+      - name: 결과 커밋 (main)
         run: |
           mkdir -p service/bench_results
           cp art/*/*.json service/bench_results/ 2>/dev/null || true

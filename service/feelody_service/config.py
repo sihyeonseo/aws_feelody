@@ -31,6 +31,8 @@ class Settings:
     max_chars: int = field(default_factory=lambda: int(_env("FEELODY_MAX_CHARS", "2000")))
     min_chars: int = 10
     rate_per_minute: int = field(default_factory=lambda: int(_env("FEELODY_RATE_PER_MINUTE", "6")))
+    # 컨테이너 하나가 하루(UTC)에 받는 /recommend 최대 수. 0이면 제한 없음
+    daily_limit: int = field(default_factory=lambda: int(_env("FEELODY_DAILY_LIMIT", "0")))
 
     @property
     def index_dir(self) -> Path:
