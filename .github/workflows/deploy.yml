@@ -42,7 +42,7 @@ jobs:
           # Lambda 메모리 상한(이 계정 3,008MB) 안에 모델 파일이 통째로 들어가야 한다.
           # 넘치면 매 토큰마다 지연 로딩되는 이미지에서 모델을 다시 읽어 수백 초가 걸렸다(qwen3-1.7b + KoE5 825MB, 첫 요청 458초).
           KEY="${{ inputs.llm_key || vars.LLM_KEY || 'gemma-3-1b' }}"
-          VARIANT="${{ vars.KOE5_VARIANT || 'int8_all' }}"
+          VARIANT="${{ vars.KOE5_VARIANT || 'int8_all_per_channel' }}"
           { echo "build_args<<EOF"; echo "LLM_KEY=$KEY"; echo "KOE5_VARIANT=$VARIANT"; echo "EOF"; } >> "$GITHUB_OUTPUT"
       - name: 디스크 확보
         if: steps.cfg.outputs.skip != '1'

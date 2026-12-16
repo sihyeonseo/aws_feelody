@@ -38,7 +38,7 @@ ARG FAKE_MODELS=0
 ARG LLM_KEY=qwen3-1.7b
 # 기본 재순위는 passthrough라 cross-encoder를 넣지 않는다(이미지가 작아야 ECR 저장 비용이 준다)
 ARG WITH_RERANKER=0
-# 비우면 품질 기준(평균 코사인 ≥ 0.98, 최소 ≥ 0.95)을 넘는 가장 작은 int8. Lambda용 배포는 int8_all로 강제한다
+# 비우면 품질 기준(평균 코사인 ≥ 0.98, 최소 ≥ 0.95)을 넘는 가장 작은 int8. Lambda용 배포는 int8_all_per_channel(537MB, README 표)로 강제한다
 ARG KOE5_VARIANT=
 COPY data/song_cards /src/data/song_cards
 COPY service/feelody_service /src/service/feelody_service
