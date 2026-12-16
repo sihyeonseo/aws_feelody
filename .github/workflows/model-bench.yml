@@ -1,0 +1,162 @@
+# 실제 모델로 재는 벤치마크 (GitHub 호스티드 러너, 4 vCPU). 동작 확인용 문장만 쓰며 품질 평가가 아니다.
+#  1) analyze 후보 LLM 비교 (지연, JSON 성공률) → 규칙대로 하나 선택
+#  2) 선택한 모델로 실제 이미지 빌드 → 크기, 통합 테스트, 노드별 지연(2·4 vCPU), RIE 콜드 스타트
+#  3) 결과 JSON을 service/bench_results/ 에 커밋
+name: model-bench
+on:
+  workflow_dispatch:
+    inputs:
+      llm_key:
+        description: "이미지에 넣을 LLM 키 (비우면 비교 결과로 선택)"
+        required: false
+        default: ""
+      skip_compare:
+        description: "LLM 비교를 건너뛰기"
+        type: boolean
+        default: false
+  push:
+    branches: [feature/langgraph-rag-aws]
+    paths:
+      - service/feelody_service/bench/**
+      - service/scripts/prepare_models.py
+      - service/Dockerfile
+      - .github/workflows/model-bench.yml
+permissions:
+  contents: write
+concurrency:
+  group: model-bench-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  LLAMA_CMAKE_ARGS: "-DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF"
+
+jobs:
+  llm-compare:
+    # 커밋 메시지에 [skip-compare]가 있으면 건너뛰고 service/bench_results/llm_compare.json 의 선택을 쓴다
+    if: ${{ !inputs.skip_compare && !contains(github.event.head_commit.message, '[skip-compare]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    outputs:
+      chosen: ${{ steps.cmp.outputs.chosen }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 의존성 (llama.cpp CPU 빌드 포함)
+        run: |
+          pip install -r service/requirements.txt huggingface_hub cmake==3.31.6 ninja
+          CMAKE_ARGS="$LLAMA_CMAKE_ARGS" pip install llama-cpp-python==0.3.38
+      - name: 후보 GGUF 다운로드
+        run: |
+          sudo mkdir -p /mnt/llm && sudo chown $USER /mnt/llm
+          python service/scripts/hf_fetch.py --out /mnt/llm
+      - name: 비교
+        id: cmp
+        run: |
+          mkdir -p bench_out
+          cd service
+          python -m feelody_service.bench.llm_compare --models /mnt/llm --out ../bench_out/llm_compare.json | tee ../bench_out/llm_compare.md
+          cp /mnt/llm/fetched.json ../bench_out/llm_fetched.json
+          echo "chosen=$(jq -r '.chosen // empty' ../bench_out/llm_compare.json)" >> "$GITHUB_OUTPUT"
+          cat ../bench_out/llm_compare.md >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=llm-compare::$(jq -c '{chosen, cpus: .machine.cpus, r: [.results[] | {key, lic: .license, load_s, s: (.modes.schema // {} | {json_ok, latency_p50_s, latency_p90_s, tokens_per_s, emotions_hangul_only}), f: (.modes.free // {} | {json_ok, latency_p50_s}), error}]}' ../bench_out/llm_compare.json)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: llm-compare
+          path: bench_out/
+
+  image:
+    needs: llm-compare
+    if: ${{ always() && (needs.llm-compare.result == 'success' || needs.llm-compare.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: 이미지에 넣을 LLM 결정
+        run: |
+          KEY="${{ inputs.llm_key || needs.llm-compare.outputs.chosen }}"
+          if [ -z "$KEY" ] && [ -f service/bench_results/llm_compare.json ]; then KEY=$(jq -r '.chosen // empty' service/bench_results/llm_compare.json); fi
+          echo "LLM_KEY=${KEY:-qwen3-1.7b}" | tee -a "$GITHUB_ENV"
+      - name: 디스크 확보
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: docker/setup-buildx-action@v3
+      - name: 실제 모델 이미지 빌드
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: service/Dockerfile
+          load: true
+          tags: feelody:bench
+          build-args: |
+            LLM_KEY=${{ env.LLM_KEY }}
+          cache-from: type=gha,scope=feelody
+          cache-to: type=gha,scope=feelody,mode=max
+      - name: 크기·매니페스트
+        run: |
+          mkdir -p bench_out
+          docker image inspect feelody:bench --format '{{.Size}}' | awk '{printf "{\"image_bytes\": %d, \"image_gb\": %.2f}\n", $1, $1/1e9}' > bench_out/image_size.json
+          docker run --rm --entrypoint cat feelody:bench /opt/models/manifest.json > bench_out/manifest.json
+          cat bench_out/image_size.json bench_out/manifest.json
+          echo "::notice title=image::$(jq -c . bench_out/image_size.json) llm=$LLM_KEY"
+          echo "::notice title=manifest::$(jq -c . bench_out/manifest.json)"
+      - name: 통합 테스트 (실제 모델)
+        run: docker run --rm --entrypoint /opt/venv/bin/python feelody:bench -m pytest -q -m integration tests
+      - name: 노드별 지연
+        run: |
+          run() { name=$1; shift; docker run --rm "$@" -v $PWD/bench_out:/out --entrypoint /opt/venv/bin/python feelody:bench \
+                    -m feelody_service.bench.latency --out /out/$name.json ${EXTRA:-}; }
+          run latency_cpu2_mem3008 --cpus 2 --memory 3008m
+          run latency_cpu4 --cpus 4
+          EXTRA="--reranker onnx" run latency_cpu4_reranker_onnx --cpus 4 || echo "onnx 재순위 모델 없음"
+          EXTRA="--explain llm" run latency_cpu4_explain_llm --cpus 4
+          for f in bench_out/latency_*.json; do
+            echo "::notice title=$(basename $f .json)::$(jq -c '{cpus, load_s, llm, reranker, explain, nodes, fallback_count, retries, peak_rss_mb}' $f)"
+          done
+      - name: RIE 콜드 스타트
+        run: |
+          curl -sSLo aws-lambda-rie https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/latest/download/aws-lambda-rie
+          chmod +x aws-lambda-rie
+          for spec in "2 3008m" "4 10g"; do
+            set -- $spec
+            T=$(date +%s.%N)
+            docker run -d --name rie --cpus $1 --memory $2 -p 9000:8080 -v $PWD/aws-lambda-rie:/rie:ro --entrypoint /rie feelody:bench \
+              /opt/venv/bin/python -m awslambdaric feelody_service.app.handler
+            python3 service/scripts/rie_smoke.py --started $T --out bench_out/rie_cpu$1.json || true
+            docker stats --no-stream --format '{{json .}}' rie > bench_out/rie_cpu$1_stats.json || true
+            docker logs rie > bench_out/rie_cpu$1.log 2>&1
+            docker rm -f rie
+            echo "::notice title=rie_cpu$1::$(jq -c '{ok, health, first_recommend_since_container_start_s, s: [.recommend[].s]}' bench_out/rie_cpu$1.json)"
+          done
+          # 컨테이너 로그에 동작 확인용 문장이 남지 않았는지 (일기 원문 비기록 확인)
+          if grep -l "기말시험\|고향 친구" bench_out/rie_*.log; then echo "::error::로그에 입력 원문이 남았습니다"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: image-bench
+          path: bench_out/
+
+  commit-results:
+    needs: [llm-compare, image]
+    if: ${{ always() && (needs.image.result == 'success' || needs.llm-compare.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: 결과 커밋
+        run: |
+          mkdir -p service/bench_results
+          cp art/*/*.json service/bench_results/ 2>/dev/null || true
+          cp art/*/*.md service/bench_results/ 2>/dev/null || true
+          git config user.name sihyeonseo
+          git config user.email 131862563+sihyeonseo@users.noreply.github.com
+          git add service/bench_results
+          git diff --cached --quiet && exit 0
+          git commit -m "벤치 결과 갱신 (GitHub Actions ${{ github.run_id }})"
+          for i in 1 2 3 4; do git pull --rebase && git push && break; sleep $((i*5)); done

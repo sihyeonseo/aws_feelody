@@ -1,0 +1,84 @@
+# PR 검사: 단위·API 테스트(가짜 모델), 템플릿 검증, 가짜 모델 컨테이너를 Lambda RIE로 실행, 학습·평가 스크립트 가짜 데이터 실행
+name: ci
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: service/requirements*.txt
+      - run: pip install -r service/requirements-dev.txt
+      - name: 노드·API 테스트 (가짜 모델)
+        working-directory: service
+        run: python -m pytest -q
+
+  templates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cfn-lint==1.58.0 aws-sam-cli==1.175.0
+      - run: cfn-lint infra/template.yaml infra/bootstrap-github-oidc.yaml
+      - name: sam validate (자격 증명 없이 lint)
+        env:
+          AWS_DEFAULT_REGION: ap-northeast-2
+        run: sam validate --lint -t infra/template.yaml
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: service/Dockerfile
+          load: true
+          tags: feelody:fake
+          build-args: FAKE_MODELS=1
+          cache-from: type=gha,scope=feelody-fake
+          cache-to: type=gha,scope=feelody-fake,mode=max
+      - name: Lambda RIE로 /health, /recommend 호출
+        run: |
+          curl -sSLo aws-lambda-rie https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/latest/download/aws-lambda-rie
+          chmod +x aws-lambda-rie
+          docker run -d --name rie -p 9000:8080 -v $PWD/aws-lambda-rie:/rie:ro --entrypoint /rie feelody:fake \
+            /opt/venv/bin/python -m awslambdaric feelody_service.app.handler
+          python3 service/scripts/rie_smoke.py --url http://localhost:9000
+          docker logs rie > rie.log 2>&1
+          ! grep -q "기말시험" rie.log
+
+  research-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r service/requirements.txt -r training/requirements.txt pandas nbformat nbclient ipykernel
+      - name: 재순위 증류 스크립트 (가짜 데이터, 작은 무작위 모델)
+        run: python training/distill_reranker.py --fake --out /tmp/reranker
+      - name: 07 평가 노트북 (가짜 데이터)
+        env:
+          FEELODY_NOTEBOOK_FAKE: "1"
+        run: python research/llm-reranking/notebooks/run_fake.py

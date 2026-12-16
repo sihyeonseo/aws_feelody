@@ -1,0 +1,8 @@
+**
+!data/song_cards/**
+!service/feelody_service/**
+!service/scripts/**
+!service/tests/**
+!service/requirements.txt
+!service/pytest.ini
+**/__pycache__

@@ -1,0 +1,166 @@
+"""LangGraph 그래프: analyze → (실패 시 한 번 재시도) → retrieve → rerank → explain.
+
+    analyze ──ok──▶ retrieve ─▶ rerank ─▶ explain ─▶ END
+       │  ▲
+       └──┘ JSON 검증 실패 시 1회 재시도. 두 번 다 실패하면 일기 원문으로 검색(fallback).
+"""
+from __future__ import annotations
+
+import logging
+import operator
+import threading
+import time
+from dataclasses import dataclass
+from typing import Annotated, Any, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from .config import Settings
+from .explain import llm_reason, template_reason
+from .llm import LLM, build_card_prompt, parse_card
+from .rerank import Reranker, rerank
+from .retrieval import HybridSongRetriever
+from .schemas import CARD_JSON_SCHEMA, EmotionCard, card_text
+
+log = logging.getLogger("feelody.graph")
+MAX_ANALYZE_ATTEMPTS = 2
+
+
+def _merge_timings(a: dict, b: dict) -> dict:
+    out = dict(a or {})
+    for k, v in (b or {}).items():
+        out[k] = round(out.get(k, 0.0) + v, 1)
+    return out
+
+
+class State(TypedDict, total=False):
+    diary: str
+    card: EmotionCard | None
+    attempts: int
+    query: str
+    fallback: bool
+    candidates: list[dict]
+    ranked: list[dict]
+    results: list[dict]
+    timings_ms: Annotated[dict, _merge_timings]
+    events: Annotated[list, operator.add]
+
+
+@dataclass
+class Components:
+    llm: LLM
+    retriever: HybridSongRetriever
+    reranker: Reranker
+    explain_mode: str = "template"
+    max_chars: int = 2000
+    embeddings_name: str = ""
+    json_schema: bool = True
+
+
+def _ms(t0: float) -> float:
+    return (time.perf_counter() - t0) * 1000
+
+
+def build_graph(c: Components):
+    def analyze(state: State) -> dict:
+        t0 = time.perf_counter()
+        attempt = state.get("attempts", 0) + 1
+        card, event = None, "analyze_ok"
+        try:
+            raw = c.llm.chat(build_card_prompt(state["diary"], c.max_chars), json_schema=CARD_JSON_SCHEMA if c.json_schema else None,
+                             temperature=0.2 + 0.3 * (attempt - 1), max_tokens=400)
+            card = parse_card(raw)
+            if card is None:
+                event = "analyze_invalid_json"
+        except Exception as e:  # noqa: BLE001 - 모델 오류도 재시도/원문 검색으로 넘긴다
+            event = f"analyze_error:{type(e).__name__}"
+        return {"card": card, "attempts": attempt, "timings_ms": {"analyze": _ms(t0)}, "events": [event]}
+
+    def after_analyze(state: State) -> str:
+        if state.get("card") is not None or state["attempts"] >= MAX_ANALYZE_ATTEMPTS:
+            return "retrieve"
+        return "analyze"
+
+    def retrieve(state: State) -> dict:
+        t0 = time.perf_counter()
+        card = state.get("card")
+        query = card_text(card) if card is not None else state["diary"].strip()[: c.max_chars]
+        cands = c.retriever.search(query)
+        return {"query": query, "fallback": card is None, "candidates": cands,
+                "timings_ms": {"retrieve": _ms(t0)}, "events": ["fallback_raw_search"] if card is None else []}
+
+    def rerank_node(state: State) -> dict:
+        t0 = time.perf_counter()
+        ranked = rerank(c.reranker, state["query"], state["candidates"])
+        return {"ranked": ranked, "timings_ms": {"rerank": _ms(t0)}}
+
+    def explain(state: State) -> dict:
+        t0 = time.perf_counter()
+        card = state.get("card")
+        results = []
+        for i, s in enumerate(state["ranked"][:3]):
+            reason = None
+            if i == 0 and c.explain_mode == "llm" and card is not None:
+                reason = llm_reason(c.llm, card, s)
+            results.append({**s, "reason": reason or template_reason(card, s)})
+        return {"results": results, "timings_ms": {"explain": _ms(t0)}}
+
+    g = StateGraph(State)
+    g.add_node("analyze", analyze)
+    g.add_node("retrieve", retrieve)
+    g.add_node("rerank", rerank_node)
+    g.add_node("explain", explain)
+    g.add_edge(START, "analyze")
+    g.add_conditional_edges("analyze", after_analyze, {"analyze": "analyze", "retrieve": "retrieve"})
+    g.add_edge("retrieve", "rerank")
+    g.add_edge("rerank", "explain")
+    g.add_edge("explain", END)
+    return g.compile()
+
+
+class Recommender:
+    """그래프와 모델을 들고 있는 객체. llama.cpp는 동시 호출에 안전하지 않아 요청을 하나씩 처리한다."""
+
+    def __init__(self, components: Components):
+        self.c = components
+        self.graph = build_graph(components)
+        self._lock = threading.Lock()
+
+    def recommend(self, diary: str) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        with self._lock:
+            state = self.graph.invoke({"diary": diary, "attempts": 0, "timings_ms": {}, "events": []})
+        timings = dict(state["timings_ms"])
+        timings["total"] = round(_ms(t0), 1)
+        return {"results": state["results"], "ranking": [r["card_id"] for r in state["ranked"]],
+                "card": state.get("card"), "fallback": state["fallback"],
+                "attempts": state["attempts"], "events": state["events"], "timings_ms": timings,
+                "models": {"llm": self.c.llm.name, "embeddings": self.c.embeddings_name,
+                           "reranker": self.c.reranker.name}}
+
+
+def load_components(s: Settings) -> Components:
+    """설정대로 모델과 인덱스를 읽는다. 가짜 모드는 테스트·로컬 컨테이너 확인용이다."""
+    from .cards import load_song_cards
+    from .embeddings import HashEmbeddings, KoE5OnnxEmbeddings
+    from .llm import FakeLLM, LlamaCppLLM
+    from .rerank import load_reranker
+    from .retrieval import build_faiss, load_faiss, song_documents
+
+    t0 = time.perf_counter()
+    docs = song_documents(load_song_cards(s.song_cards))
+    if s.fake_models:
+        emb, llm = HashEmbeddings(), FakeLLM(name="fake-llm")
+        vs = load_faiss(s.index_dir, emb) if (s.index_dir / "index.faiss").exists() else build_faiss(
+            docs, emb, s.index_dir)
+    else:
+        emb = KoE5OnnxEmbeddings(s.koe5_dir)
+        vs = load_faiss(s.index_dir, emb)
+        llm = LlamaCppLLM(s.resolve_llm_path(), n_ctx=s.llm_ctx, n_threads=s.llm_threads)
+    retriever = HybridSongRetriever(docs, vs, k=s.top_k, bm25_weight=s.bm25_weight)
+    reranker = load_reranker(s.reranker, s.reranker_dir)
+    log.info("모델 로드 %.1f초 (llm=%s, emb=%s, reranker=%s)", time.perf_counter() - t0, llm.name,
+             getattr(emb, "name", ""), reranker.name)
+    return Components(llm=llm, retriever=retriever, reranker=reranker, explain_mode=s.explain_mode,
+                      max_chars=s.max_chars, embeddings_name=getattr(emb, "name", type(emb).__name__),
+                      json_schema=s.llm_json_schema)

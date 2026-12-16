@@ -1,0 +1,102 @@
+# main 푸시 또는 수동 실행 → 이미지 빌드(모델 포함) → ECR 푸시 → CloudFormation(SAM) 배포 → /health 확인
+# AWS 액세스 키를 쓰지 않는다. GitHub OIDC로 infra/bootstrap-github-oidc.yaml 의 역할을 맡는다.
+name: deploy
+on:
+  push:
+    branches: [main]
+    paths:
+      - service/**
+      - infra/template.yaml
+      - data/song_cards/**
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+env:
+  AWS_REGION: ap-northeast-2
+  STACK_NAME: feelody-app
+  ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || 'feelody-recommender' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 설정 확인
+        id: cfg
+        run: |
+          if [ -z "${{ vars.AWS_DEPLOY_ROLE_ARN }}" ]; then
+            echo "::warning::저장소 변수 AWS_DEPLOY_ROLE_ARN 이 없어 배포를 건너뜁니다. docs/deploy-aws.md 를 보세요."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then echo "::error::main 브랜치에서만 배포합니다"; exit 1; fi
+      - name: 디스크 확보
+        if: steps.cfg.outputs.skip != '1'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.skip != '1'
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.cfg.outputs.skip != '1'
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: steps.cfg.outputs.skip != '1'
+        id: ecr
+      - uses: docker/setup-buildx-action@v3
+        if: steps.cfg.outputs.skip != '1'
+      - name: 이미지 빌드·푸시 (모델 가중치 포함)
+        if: steps.cfg.outputs.skip != '1'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: service/Dockerfile
+          platforms: linux/amd64
+          push: true
+          # Lambda는 attestation이 붙은 OCI 인덱스를 받지 않는다
+          provenance: false
+          sbom: false
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          build-args: |
+            ${{ vars.LLM_KEY && format('LLM_KEY={0}', vars.LLM_KEY) || '' }}
+          cache-from: type=gha,scope=feelody
+          cache-to: type=gha,scope=feelody,mode=max
+      - name: CloudFormation 배포
+        if: steps.cfg.outputs.skip != '1'
+        run: |
+          aws cloudformation deploy \
+            --stack-name "$STACK_NAME" \
+            --template-file infra/template.yaml \
+            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              ImageUri=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }} \
+              MemorySize=${{ vars.LAMBDA_MEMORY_MB || '3008' }} \
+              ReservedConcurrency=${{ vars.RESERVED_CONCURRENCY || '2' }}
+      - name: 배포 후 확인 (/health, 동작 확인용 문장 1개)
+        if: steps.cfg.outputs.skip != '1'
+        run: |
+          URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+                --query "Stacks[0].Outputs[?OutputKey=='FunctionUrl'].OutputValue" --output text)
+          echo "주소: $URL"
+          for i in $(seq 1 10); do
+            if curl -sf "${URL}health" | tee health.json | grep -q '"status":"ok"'; then break; fi
+            sleep 10
+          done
+          grep -q '"status":"ok"' health.json || { echo "::error::/health 실패"; exit 1; }
+          START=$(date +%s.%N)
+          CODE=$(curl -s -o rec.json -w '%{http_code}' -m 180 -H 'content-type: application/json' \
+            -d '{"diary":"동작 확인용 문장입니다. 첫 출근이라 긴장했지만 선배들이 친절해서 안심이 됐다."}' "${URL}recommend")
+          END=$(date +%s.%N)
+          echo "첫 /recommend: HTTP $CODE, $(echo "$END - $START" | bc)초 (콜드 스타트 포함)"
+          head -c 600 rec.json; echo
+          {
+            echo "### 배포 완료"
+            echo "- 주소: $URL"
+            echo "- 첫 /recommend: HTTP $CODE, $(echo "$END - $START" | bc)초 (콜드 스타트 포함)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$CODE" = "200" ] || { echo "::error::/recommend 실패"; exit 1; }

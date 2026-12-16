@@ -1,0 +1,6 @@
+# torch는 환경에 맞게 따로 설치 (CPU: --index-url https://download.pytorch.org/whl/cpu, Colab은 기본 설치)
+transformers==4.57.1
+huggingface_hub
+onnx
+sentencepiece
+protobuf

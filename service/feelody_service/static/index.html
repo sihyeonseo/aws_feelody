@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feelody 일기 노래 추천</title>
+<style>
+  :root { --bg:#fafaf7; --fg:#1d1d1f; --muted:#6b6b70; --card:#fff; --line:#e4e2dc; --accent:#3d5afe; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --fg:#f2f2f2; --muted:#a0a0a8; --card:#1e1e22; --line:#33333a; --accent:#8c9eff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; line-height:1.6; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  textarea { width:100%; min-height: 200px; padding: 14px; border-radius: 12px; border:1px solid var(--line); background:var(--card); color:var(--fg); font: inherit; resize: vertical; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin: 8px 0 24px; flex-wrap: wrap; }
+  .privacy { font-size: .9rem; color: var(--muted); }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 10px 20px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .top { border-color: var(--accent); }
+  .label { font-size: .8rem; color: var(--muted); letter-spacing: .02em; }
+  .title { font-size: 1.3rem; font-weight: 700; margin: 2px 0; }
+  .others .title { font-size: 1.05rem; }
+  .chips span { display:inline-block; font-size:.82rem; border:1px solid var(--line); border-radius: 999px; padding: 1px 10px; margin: 2px 4px 2px 0; }
+  .meta { font-size: .82rem; color: var(--muted); }
+  .err { color: #d33; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Feelody</h1>
+  <p class="sub">오늘의 일기를 쓰면 그 감정에 어울리는 K-pop 한 곡을 골라 드립니다.</p>
+  <label for="diary" class="label">일기 ({{MAX_CHARS}}자까지)</label>
+  <textarea id="diary" maxlength="{{MAX_CHARS}}" placeholder="예: 오늘은 시험이 끝나서 홀가분했다. 그런데 결과가 걱정되어 마음 한구석이 무겁다."></textarea>
+  <div class="row">
+    <span class="privacy">🔒 입력한 일기는 저장하지 않습니다. 추천이 끝나면 서버에서 지워집니다.</span>
+    <button id="go">노래 추천받기</button>
+  </div>
+  <div id="out" aria-live="polite"></div>
+  <p class="meta">연구용 데모입니다. 실제 일기 기준 추천 품질은 아직 측정 중이며, 처음 요청은 모델을 불러오느라 오래 걸릴 수 있습니다.</p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const chips = (xs) => `<div class="chips">${(xs||[]).map(x => `<span>${esc(x)}</span>`).join("")}</div>`;
+function song(s, top) {
+  return `<div class="card ${top ? "top" : ""}">
+    <div class="label">${top ? "오늘의 한 곡" : "함께 들어 볼 곡"}</div>
+    <div class="title">${esc(s.title)} <span class="meta">${esc(s.artist)}${s.year ? " · " + s.year : ""}</span></div>
+    ${chips(s.emotions)}
+    <p>${esc(s.reason)}</p></div>`;
+}
+$("go").addEventListener("click", async () => {
+  const diary = $("diary").value.trim();
+  const out = $("out");
+  if (diary.length < 10) { out.innerHTML = `<p class="err">일기를 10자 이상 써 주세요.</p>`; return; }
+  $("go").disabled = true; out.innerHTML = `<p class="meta">감정을 읽고 노래를 찾는 중입니다… (보통 수십 초)</p>`;
+  try {
+    const r = await fetch("recommend", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ diary }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.status);
+    const c = j.diary_card;
+    out.innerHTML =
+      (c ? `<div class="card"><div class="label">일기에서 읽은 감정</div>${chips(c.emotions)}<p>${esc(c.arc)}</p></div>`
+         : `<div class="card meta">감정 요약에 실패해 일기 원문으로 찾았습니다.</div>`) +
+      song(j.top, true) + `<div class="others">${j.others.map(s => song(s, false)).join("")}</div>` +
+      `<p class="meta">처리 시간 ${(j.timings_ms.total/1000).toFixed(1)}초</p>`;
+  } catch (e) {
+    out.innerHTML = `<p class="err">추천하지 못했습니다: ${esc(e.message)}</p>`;
+  } finally { $("go").disabled = false; }
+});
+</script>
+</body>
+</html>
