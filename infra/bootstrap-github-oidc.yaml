@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  Feelody 배포 준비 (콘솔에서 한 번만 만든다): GitHub OIDC 공급자, GitHub Actions 배포 역할,
-  ECR 저장소, 월 예산 알림. 역할은 이 저장소의 main 브랜치에서 돈 워크플로(push·workflow_dispatch)만 맡을 수 있다.
+  aws_feelody 배포 준비 (콘솔에서 한 번만 만든다): GitHub OIDC 공급자, GitHub Actions 배포 역할,
+  ECR 저장소(최신 이미지 1개만 보관), 비용 차단 함수용 역할, 월 예산 알림.
+  배포 역할은 sihyeonseo/aws_feelody 저장소의 main 브랜치에서 수동 실행(workflow_dispatch)한 워크플로만 맡을 수 있다.
 
 Parameters:
   AlertEmail:
@@ -11,14 +12,14 @@ Parameters:
     ConstraintDescription: 이메일 주소 형식이어야 합니다.
   MonthlyBudgetUsd:
     Type: Number
-    Default: 5
+    Default: 1
     MinValue: 1
   GitHubOwner:
     Type: String
     Default: sihyeonseo
   GitHubRepo:
     Type: String
-    Default: feelody-recommender
+    Default: aws_feelody
   CreateOIDCProvider:
     Type: String
     Default: "true"
@@ -26,14 +27,15 @@ Parameters:
     Description: 계정에 token.actions.githubusercontent.com 공급자가 이미 있으면 false
   AppStackName:
     Type: String
-    Default: feelody-app
+    Default: aws-feelody-app
     Description: GitHub Actions가 만들 앱 스택 이름 (infra/template.yaml)
   FunctionName:
     Type: String
-    Default: feelody-recommender
+    Default: aws-feelody
+    AllowedPattern: "^aws-feelody[a-z0-9-]*$"
   EcrRepositoryName:
     Type: String
-    Default: feelody-recommender
+    Default: aws-feelody
 
 Conditions:
   MakeProvider: !Equals [!Ref CreateOIDCProvider, "true"]
@@ -61,8 +63,8 @@ Resources:
         ScanOnPush: false
       LifecyclePolicy:
         LifecyclePolicyText: |
-          {"rules": [{"rulePriority": 1, "description": "최근 이미지 2개만 남겨 저장 비용을 줄인다",
-            "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 2},
+          {"rules": [{"rulePriority": 1, "description": "keep only the newest image to minimize storage cost",
+            "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 1},
             "action": {"type": "expire"}}]}
       RepositoryPolicyText:
         Version: "2012-10-17"
@@ -79,7 +81,7 @@ Resources:
   DeployRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Deploys Feelody from GitHub Actions on the main branch only
+      Description: Deploys aws_feelody from GitHub Actions (main branch, workflow_dispatch only)
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -94,10 +96,11 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                # main 브랜치에서 돈 워크플로만 (main push, main에서 실행한 workflow_dispatch). PR·다른 브랜치는 불가.
+                # 이 저장소의 main 브랜치에서 돈 워크플로만. PR·다른 브랜치·다른 저장소는 불가.
+                # OIDC 토큰(id-token: write)을 받는 워크플로는 수동 실행 전용인 deploy.yml 하나뿐이다.
                 token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOwner}/${GitHubRepo}:ref:refs/heads/main
       Policies:
-        - PolicyName: feelody-deploy
+        - PolicyName: aws-feelody-deploy
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -157,7 +160,47 @@ Resources:
                   - lambda:UntagResource
                   - lambda:Get*
                   - lambda:List*
-                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${FunctionName}
+                Resource:
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${FunctionName}
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${FunctionName}-killswitch
+              - Sid: PassKillSwitchRole
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt KillSwitchRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com
+              - Sid: KillSwitchTopic
+                Effect: Allow
+                Action:
+                  - sns:CreateTopic
+                  - sns:DeleteTopic
+                  - sns:GetTopicAttributes
+                  - sns:SetTopicAttributes
+                  - sns:Subscribe
+                  - sns:Unsubscribe
+                  - sns:ListSubscriptionsByTopic
+                  - sns:TagResource
+                  - sns:UntagResource
+                  - sns:ListTagsForResource
+                Resource: !Sub arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${FunctionName}-killswitch
+              - Sid: KillSwitchSubscriptionRead
+                Effect: Allow
+                Action: sns:GetSubscriptionAttributes
+                Resource: "*"
+              - Sid: CostAlarms
+                Effect: Allow
+                Action:
+                  - cloudwatch:PutMetricAlarm
+                  - cloudwatch:DeleteAlarms
+                  - cloudwatch:TagResource
+                  - cloudwatch:UntagResource
+                  - cloudwatch:ListTagsForResource
+                Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${FunctionName}-*
+              - Sid: CostAlarmsRead
+                Effect: Allow
+                Action: cloudwatch:DescribeAlarms
+                Resource: "*"
               - Sid: LambdaExecRole
                 Effect: Allow
                 Action:
@@ -200,16 +243,43 @@ Resources:
                 Resource:
                   - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}
                   - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}:*
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}-killswitch
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}-killswitch:*
               - Sid: LogGroupDescribe
                 Effect: Allow
                 Action: logs:DescribeLogGroups
                 Resource: "*"
 
+  # 비용 차단 함수의 역할: 데모 함수의 동시성을 바꾸고 자기 로그만 쓸 수 있다.
+  KillSwitchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${FunctionName}-killswitch-role
+      Description: Sets reserved concurrency of the demo function to 0 when the cost alarm fires
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: killswitch
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:PutFunctionConcurrency
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${FunctionName}
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}-killswitch:*
+
   MonthlyBudget:
     Type: AWS::Budgets::Budget
     Properties:
       Budget:
-        BudgetName: feelody-monthly
+        BudgetName: aws-feelody-monthly
         BudgetType: COST
         TimeUnit: MONTHLY
         BudgetLimit:

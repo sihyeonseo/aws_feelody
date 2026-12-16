@@ -1,13 +1,19 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >-
-  Feelody 일기 노래 추천 서비스. Lambda 컨테이너 이미지 + Function URL.
-  요청이 없을 때는 Lambda 비용이 0이고, ECR 이미지 저장 비용만 남는다.
+  aws_feelody 일기 노래 추천 데모. Lambda 컨테이너 이미지(Lambda Web Adapter) + Function URL.
+  쉬는 동안 요금이 붙는 리소스(API Gateway, NAT, ALB, EC2 등)는 쓰지 않는다.
+  요청이 없을 때 Lambda 비용은 0이고, ECR 이미지 저장 비용만 남는다(ECR은 준비 스택에 있다).
 
 Parameters:
   ImageUri:
     Type: String
     Description: ECR 이미지 URI (GitHub Actions가 넣는다)
+  FunctionName:
+    Type: String
+    Default: aws-feelody
+    AllowedPattern: "^aws-feelody[a-z0-9-]*$"
+    Description: 준비 스택(infra/bootstrap-github-oidc.yaml)의 FunctionName과 같아야 한다
   MemorySize:
     Type: Number
     Default: 3008
@@ -21,6 +27,23 @@ Parameters:
     Default: 2
     MinValue: 0
     Description: 예약 동시성(동시에 도는 최대 인스턴스). 0이면 설정하지 않는다(새 계정 한도 문제 시).
+  DailyLimitPerContainer:
+    Type: Number
+    Default: 200
+    MinValue: 0
+    Description: 컨테이너 하나가 하루에 받는 /recommend 최대 수 (앱 안 제한, 0이면 없음)
+  HourlyComputeLimitSeconds:
+    Type: Number
+    Default: 900
+    MinValue: 60
+    Description: 한 시간 동안 Lambda 실행 시간 합이 이 값(초)을 넘으면 함수를 끈다(동시성 0)
+  DailyComputeLimitSeconds:
+    Type: Number
+    Default: 3600
+    MinValue: 60
+    Description: >-
+      하루 동안 Lambda 실행 시간 합이 이 값(초)을 넘으면 함수를 끈다(동시성 0).
+      3,600초 × 3.008GB × 30일 ≈ 32.5만 GB-초로 Lambda 상시 무료 사용량(월 40만 GB-초) 안이다.
   Reranker:
     Type: String
     Default: passthrough
@@ -39,14 +62,14 @@ Resources:
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
     Properties:
-      LogGroupName: /aws/lambda/feelody-recommender
+      LogGroupName: !Sub /aws/lambda/${FunctionName}
       RetentionInDays: 7
 
   FeelodyFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: feelody-recommender
-      Description: Feelody LangGraph RAG (CPU, llama.cpp + KoE5 ONNX + FAISS)
+      FunctionName: !Ref FunctionName
+      Description: aws_feelody LangGraph RAG (CPU, llama.cpp + KoE5 ONNX + FAISS, Lambda Web Adapter)
       PackageType: Image
       ImageUri: !Ref ImageUri
       Architectures: [x86_64]
@@ -64,10 +87,96 @@ Resources:
           FEELODY_EXPLAIN: !Ref ExplainMode
           FEELODY_RATE_PER_MINUTE: "6"
           FEELODY_MAX_CHARS: "2000"
-      # AuthType NONE: 공개 데모. SAM이 InvokeFunctionUrl·InvokeFunction 공개 권한을 함께 만든다.
+          FEELODY_DAILY_LIMIT: !Ref DailyLimitPerContainer
+          AWS_LWA_READINESS_CHECK_PATH: /health
+      # AuthType NONE: 공개 데모. Function URL은 추가 요금이 없다(API Gateway를 쓰지 않는 이유).
       FunctionUrlConfig:
         AuthType: NONE
         InvokeMode: BUFFERED
+
+  # ---- 비용 안전장치: 실행 시간이 한도를 넘으면 함수의 동시성을 0으로 바꿔 끈다 ----
+  # CloudWatch 경보(기본 지표, 10개까지 무료) → SNS(월 100만 건 무료) → 작은 Lambda(무료 사용량 안).
+  KillSwitchTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub ${FunctionName}-killswitch
+
+  KillSwitchLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${FunctionName}-killswitch
+      RetentionInDays: 7
+
+  KillSwitchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${FunctionName}-killswitch
+      Description: 비용 경보가 울리면 데모 함수의 예약 동시성을 0으로 바꾼다
+      Runtime: python3.12
+      Handler: index.handler
+      Architectures: [arm64]
+      MemorySize: 128
+      Timeout: 10
+      # 역할은 준비 스택이 만든다(이 함수의 동시성만 바꿀 수 있음). 배포 역할에 IAM 정책 작성 권한을 주지 않기 위해서다.
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${FunctionName}-killswitch-role
+      LoggingConfig:
+        LogGroup: !Ref KillSwitchLogGroup
+        LogFormat: Text
+      Environment:
+        Variables:
+          TARGET_FUNCTION: !Ref FeelodyFunction
+      Events:
+        Alarm:
+          Type: SNS
+          Properties:
+            Topic: !Ref KillSwitchTopic
+      InlineCode: |
+        import os
+        import boto3
+
+        def handler(event, context):
+            name = os.environ["TARGET_FUNCTION"]
+            boto3.client("lambda").put_function_concurrency(FunctionName=name, ReservedConcurrentExecutions=0)
+            print(f"kill switch: {name} reserved concurrency -> 0")
+            return {"stopped": name}
+
+  HourlyComputeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${FunctionName}-compute-hourly
+      AlarmDescription: 한 시간 실행 시간 합이 한도를 넘으면 데모 함수를 끈다
+      Namespace: AWS/Lambda
+      MetricName: Duration
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FeelodyFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: !Sub ${HourlyComputeLimitSeconds}000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref KillSwitchTopic]
+
+  DailyComputeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${FunctionName}-compute-daily
+      AlarmDescription: 하루 실행 시간 합이 한도를 넘으면 데모 함수를 끈다
+      Namespace: AWS/Lambda
+      MetricName: Duration
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FeelodyFunction
+      Statistic: Sum
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: !Sub ${DailyComputeLimitSeconds}000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref KillSwitchTopic]
 
 Outputs:
   FunctionUrl:
