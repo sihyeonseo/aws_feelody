@@ -100,13 +100,13 @@ jobs:
           done
           grep -q '"status":"ok"' health.json || { echo "::error::/health 실패"; exit 1; }
           START=$(date +%s.%N)
-          CODE=$(curl -s -o rec.json -w '%{http_code}' -m 180 -H 'content-type: application/json' \
+          CODE=$(curl -s -o rec.json -w '%{http_code}' -m 620 -H 'content-type: application/json' \
             -d '{"diary":"동작 확인용 문장입니다. 첫 출근이라 긴장했지만 선배들이 친절해서 안심이 됐다."}' "${URL}recommend")
           END=$(date +%s.%N)
           echo "첫 /recommend: HTTP $CODE, $(echo "$END - $START" | bc)초 (콜드 스타트 포함)"
           head -c 600 rec.json; echo
           START=$(date +%s.%N)
-          CODE2=$(curl -s -o rec2.json -w '%{http_code}' -m 180 -H 'content-type: application/json' \
+          CODE2=$(curl -s -o rec2.json -w '%{http_code}' -m 620 -H 'content-type: application/json' \
             -d '{"diary":"동작 확인용 문장입니다. 회의에서 의견이 무시당해 답답했다."}' "${URL}recommend")
           END2=$(date +%s.%N)
           {

@@ -74,7 +74,9 @@ Resources:
       ImageUri: !Ref ImageUri
       Architectures: [x86_64]
       MemorySize: !Ref MemorySize
-      Timeout: 120
+      # 콜드 스타트 때 2GB 이미지에서 모델을 처음 읽는 데 120초를 넘어(첫 배포에서 확인) 넉넉히 둔다.
+      # 실행 시간은 비용 차단 장치(시간당 900초·하루 3,600초)가 따로 막는다.
+      Timeout: 600
       EphemeralStorage:
         Size: 512
       ReservedConcurrentExecutions: !If [SetReservedConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
