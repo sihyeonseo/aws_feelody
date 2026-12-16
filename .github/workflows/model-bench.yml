@@ -79,6 +79,8 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - name: 실제 모델 이미지 빌드
         uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           file: service/Dockerfile
@@ -144,8 +146,10 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.ref }}
+      # docker/build-push-action이 올리는 빌드 기록(*.dockerbuild)은 받지 않는다
       - uses: actions/download-artifact@v4
         with:
+          pattern: "{llm-compare,image-bench}"
           path: art
       - name: 결과 커밋 (main)
         run: |
