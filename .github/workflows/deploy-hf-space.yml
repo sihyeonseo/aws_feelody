@@ -1,0 +1,56 @@
+# 수동 실행 전용: 같은 Dockerfile을 Hugging Face Spaces(Docker SDK, 무료 CPU)에 올린다.
+# Space가 직접 이미지를 빌드한다(모델 다운로드 포함). docs/deploy-hf-spaces.md 참고.
+# 저장소 비밀 HF_TOKEN 과 변수 HF_SPACE 가 없으면 아무것도 하지 않고 성공으로 끝난다.
+name: deploy-hf-space
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-hf-space
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 설정 확인
+        id: cfg
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE" ]; then
+            echo "::warning::비밀 HF_TOKEN 또는 변수 HF_SPACE(예: 사용자이름/feelody)가 없어 건너뜁니다. docs/deploy-hf-spaces.md 를 보세요."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.cfg.outputs.skip != '1'
+      - name: Space 저장소 내용 만들기 (Dockerfile은 service/Dockerfile 그대로)
+        if: steps.cfg.outputs.skip != '1'
+        run: |
+          mkdir -p /tmp/space/data
+          cp -r service /tmp/space/service
+          rm -rf /tmp/space/service/bench_results /tmp/space/service/tests
+          cp -r data/song_cards /tmp/space/data/song_cards
+          cp service/Dockerfile /tmp/space/Dockerfile
+          cp .dockerignore /tmp/space/.dockerignore
+          cp hf-space/README.md /tmp/space/README.md
+          find /tmp/space -name __pycache__ -type d -exec rm -rf {} +
+          du -sh /tmp/space
+      - name: Space에 푸시
+        if: steps.cfg.outputs.skip != '1'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          cd /tmp/space
+          git init -q -b main
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "aws_feelody ${GITHUB_SHA::7} 동기화"
+          HF_USER="${HF_SPACE%%/*}"
+          git push -f "https://${HF_USER}:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main 2>&1 | sed "s/${HF_TOKEN}/***/g"
+          echo "### Space 업로드 완료: https://huggingface.co/spaces/${HF_SPACE} (빌드는 Space에서 진행)" >> "$GITHUB_STEP_SUMMARY"
