@@ -20,6 +20,9 @@ class Settings:
     # analyze 노드의 GGUF 파일. 비어 있으면 models_dir/llm/ 안의 첫 .gguf
     llm_path: str = field(default_factory=lambda: _env("FEELODY_LLM_PATH", ""))
     llm_threads: int = field(default_factory=lambda: int(_env("FEELODY_LLM_THREADS", "0")))  # 0 = 자동
+    # 모델을 불러오기 전에 모델 폴더 전체를 여러 스레드로 미리 읽기 (Lambda 첫 요청을 줄이려고, prefetch.py)
+    prefetch: bool = field(default_factory=lambda: _env("FEELODY_PREFETCH", "1") == "1")
+    prefetch_threads: int = field(default_factory=lambda: int(_env("FEELODY_PREFETCH_THREADS", "8")))
     llm_ctx: int = field(default_factory=lambda: int(_env("FEELODY_LLM_CTX", "2048")))
     # analyze에서 JSON 스키마 제약 디코딩 사용 (끄면 더 빠르지만 형식 보장이 약해짐, bench_results 참고)
     llm_json_schema: bool = field(default_factory=lambda: _env("FEELODY_LLM_JSON_SCHEMA", "1") == "1")

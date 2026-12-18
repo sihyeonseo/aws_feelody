@@ -55,6 +55,7 @@ class Components:
     max_chars: int = 2000
     embeddings_name: str = ""
     json_schema: bool = True
+    load_info: dict | None = None  # 불러오기 시간 (미리 읽기 포함), /health에 표시
 
 
 def _ms(t0: float) -> float:
@@ -148,6 +149,11 @@ def load_components(s: Settings) -> Components:
     from .retrieval import build_faiss, load_faiss, song_documents
 
     t0 = time.perf_counter()
+    info: dict = {}
+    if s.prefetch and not s.fake_models and s.models_dir.exists():
+        from .prefetch import prefetch
+        info["prefetch"] = prefetch(s.models_dir, s.prefetch_threads)
+        log.info("모델 파일 미리 읽기: %s", info["prefetch"])
     docs = song_documents(load_song_cards(s.song_cards))
     if s.fake_models:
         emb, llm = HashEmbeddings(), FakeLLM(name="fake-llm")
@@ -159,8 +165,9 @@ def load_components(s: Settings) -> Components:
         llm = LlamaCppLLM(s.resolve_llm_path(), n_ctx=s.llm_ctx, n_threads=s.llm_threads)
     retriever = HybridSongRetriever(docs, vs, k=s.top_k, bm25_weight=s.bm25_weight)
     reranker = load_reranker(s.reranker, s.reranker_dir)
-    log.info("모델 로드 %.1f초 (llm=%s, emb=%s, reranker=%s)", time.perf_counter() - t0, llm.name,
+    info["load_s"] = round(time.perf_counter() - t0, 2)
+    log.info("모델 로드 %.1f초 (llm=%s, emb=%s, reranker=%s)", info["load_s"], llm.name,
              getattr(emb, "name", ""), reranker.name)
     return Components(llm=llm, retriever=retriever, reranker=reranker, explain_mode=s.explain_mode,
                       max_chars=s.max_chars, embeddings_name=getattr(emb, "name", type(emb).__name__),
-                      json_schema=s.llm_json_schema)
+                      json_schema=s.llm_json_schema, load_info=info)

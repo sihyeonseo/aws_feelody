@@ -119,7 +119,8 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
     @app.get("/health")
     def health():
         return {"status": "ok", "version": __version__, "models_loaded": app.state.recommender is not None,
-                "fake_models": s.fake_models, "memory_mb": memory_mb()}
+                "fake_models": s.fake_models, "memory_mb": memory_mb(),
+                "load": getattr(getattr(app.state.recommender, "c", None), "load_info", None)}
 
     @app.get("/", response_class=HTMLResponse)
     def index():

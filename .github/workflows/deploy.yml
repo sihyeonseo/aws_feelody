@@ -122,6 +122,8 @@ jobs:
             echo "- 첫 /recommend: HTTP $CODE, $(echo "$END1 - $START1" | bc)초 (콜드 스타트 포함)"
             echo "- 두 번째 /recommend: HTTP $CODE2, $(echo "$END2 - $START" | bc)초"
             echo "- 노드별 시간(ms): $(jq -c .timings_ms rec2.json 2>/dev/null)"
-            echo "- 메모리(MB): $(curl -s -m 30 "${URL}health" | jq -c .memory_mb 2>/dev/null)"
+            curl -s -m 30 "${URL}health" > health2.json || true
+            echo "- 메모리(MB): $(jq -c .memory_mb health2.json 2>/dev/null)"
+            echo "- 모델 불러오기(첫 요청 안에 포함): $(jq -c .load health2.json 2>/dev/null)"
           } >> "$GITHUB_STEP_SUMMARY"
           [ "$CODE" = "200" ] || { echo "::error::/recommend 실패"; exit 1; }
