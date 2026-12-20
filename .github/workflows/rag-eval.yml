@@ -1,0 +1,65 @@
+# 수동 실행 전용. 합성 평가 세트(eval/synthetic, 44문장)로 실제 모델 RAG 파이프라인을 평가한다.
+# Lambda와 같은 구성(작은 모델)·같은 자원(CPU 2개, 메모리 3,008MB)으로 컨테이너를 돌리고, 결과를 service/bench_results/ 에 커밋한다.
+name: rag-eval
+on:
+  workflow_dispatch:
+    inputs:
+      llm_key:
+        description: "LLM 키 (기본: Lambda 배포와 같은 gemma-3-1b)"
+        required: false
+        default: "gemma-3-1b"
+      koe5_max_mb:
+        description: "KoE5 메모리 예산 MB (기본 650 = Lambda, 0이면 품질 문턱 규칙)"
+        required: false
+        default: "650"
+permissions:
+  contents: write
+concurrency:
+  group: rag-eval
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - name: 디스크 확보
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: docker/setup-buildx-action@v3
+      - name: 실제 모델 이미지 빌드 (deploy와 같은 캐시)
+        uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: service/Dockerfile
+          load: true
+          tags: feelody:eval
+          build-args: |
+            LLM_KEY=${{ inputs.llm_key }}
+            KOE5_MAX_MB=${{ inputs.koe5_max_mb }}
+          cache-from: type=gha,scope=feelody
+          cache-to: type=gha,scope=feelody,mode=max
+      - name: 평가 (CPU 2개, 메모리 3,008MB)
+        run: |
+          mkdir -p out
+          docker run --rm --cpus 2 --memory 3008m -v $PWD/eval:/eval:ro -v $PWD/out:/out \
+            --entrypoint /opt/venv/bin/python feelody:eval -m feelody_service.bench.rag_eval \
+            --data /eval/synthetic/diaries_ko.jsonl --out /out/rag_eval.json --md /out/rag_eval.md
+          cat out/rag_eval.md >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=rag-eval::$(jq -c '.summary | {analyze, random_baseline_p5, retrieval, corrective_triggered}' out/rag_eval.json)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rag-eval
+          path: out/
+      - name: 결과 커밋 (main)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cp out/rag_eval.json out/rag_eval.md service/bench_results/
+          git config user.name sihyeonseo
+          git config user.email 131862563+sihyeonseo@users.noreply.github.com
+          git add service/bench_results/rag_eval.json service/bench_results/rag_eval.md
+          git diff --cached --quiet && exit 0
+          git commit -m "RAG 평가 결과 갱신 (GitHub Actions ${{ github.run_id }})"
+          for i in 1 2 3 4; do git pull --rebase && git push && break; sleep $((i*5)); done

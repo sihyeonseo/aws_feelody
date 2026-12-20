@@ -16,6 +16,7 @@ from typing import Annotated, Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .config import Settings
+from .corrective import correct
 from .explain import llm_reason, template_reason
 from .llm import LLM, build_card_prompt, parse_card
 from .rerank import Reranker, rerank
@@ -38,6 +39,8 @@ class State(TypedDict, total=False):
     card: EmotionCard | None
     attempts: int
     query: str
+    allowed: set | None  # SQL 연도 조건에 맞는 곡 id (없으면 거르지 않음)
+    grade: dict
     fallback: bool
     candidates: list[dict]
     ranked: list[dict]
@@ -56,6 +59,9 @@ class Components:
     embeddings_name: str = ""
     json_schema: bool = True
     load_info: dict | None = None  # 불러오기 시간 (미리 읽기 포함), /health에 표시
+    corrective: bool = True  # 검색 결과 자체 점검 + 질의 확장 재검색 (corrective.py)
+    corrective_threshold: float = 0.4
+    songs_db: Any = None  # SongsDB (songs_db.py). 연도 조건과 /songs에 쓴다
 
 
 def _ms(t0: float) -> float:
@@ -86,9 +92,19 @@ def build_graph(c: Components):
         t0 = time.perf_counter()
         card = state.get("card")
         query = card_text(card) if card is not None else state["diary"].strip()[: c.max_chars]
-        cands = c.retriever.search(query)
+        cands = c.retriever.search(query, allowed=state.get("allowed"))
         return {"query": query, "fallback": card is None, "candidates": cands,
                 "timings_ms": {"retrieve": _ms(t0)}, "events": ["fallback_raw_search"] if card is None else []}
+
+    def grade(state: State) -> dict:
+        """검색 결과 점검 → 필요하면 확장 질의로 한 번 더 검색 (corrective.py). LLM을 부르지 않는다."""
+        t0 = time.perf_counter()
+        if not c.corrective:
+            return {"grade": {"grade": None, "rewritten": False}, "timings_ms": {"grade": _ms(t0)}}
+        cands, info = correct(c.retriever, state.get("card"), state["candidates"], c.corrective_threshold,
+                              state.get("allowed"))
+        return {"candidates": cands, "grade": info, "timings_ms": {"grade": _ms(t0)},
+                "events": ["corrective_rewrite"] if info["rewritten"] else []}
 
     def rerank_node(state: State) -> dict:
         t0 = time.perf_counter()
@@ -109,11 +125,13 @@ def build_graph(c: Components):
     g = StateGraph(State)
     g.add_node("analyze", analyze)
     g.add_node("retrieve", retrieve)
+    g.add_node("grade", grade)
     g.add_node("rerank", rerank_node)
     g.add_node("explain", explain)
     g.add_edge(START, "analyze")
     g.add_conditional_edges("analyze", after_analyze, {"analyze": "analyze", "retrieve": "retrieve"})
-    g.add_edge("retrieve", "rerank")
+    g.add_edge("retrieve", "grade")
+    g.add_edge("grade", "rerank")
     g.add_edge("rerank", "explain")
     g.add_edge("explain", END)
     return g.compile()
@@ -127,14 +145,16 @@ class Recommender:
         self.graph = build_graph(components)
         self._lock = threading.Lock()
 
-    def recommend(self, diary: str) -> dict[str, Any]:
+    def recommend(self, diary: str, year_from: int | None = None, year_to: int | None = None) -> dict[str, Any]:
         t0 = time.perf_counter()
+        allowed = self.c.songs_db.allowed_ids(year_from, year_to) if self.c.songs_db is not None else None
         with self._lock:
-            state = self.graph.invoke({"diary": diary, "attempts": 0, "timings_ms": {}, "events": []})
+            state = self.graph.invoke({"diary": diary, "attempts": 0, "timings_ms": {}, "events": [],
+                                       "allowed": allowed})
         timings = dict(state["timings_ms"])
         timings["total"] = round(_ms(t0), 1)
         return {"results": state["results"], "ranking": [r["card_id"] for r in state["ranked"]],
-                "card": state.get("card"), "fallback": state["fallback"],
+                "card": state.get("card"), "fallback": state["fallback"], "grade": state.get("grade"),
                 "attempts": state["attempts"], "events": state["events"], "timings_ms": timings,
                 "models": {"llm": self.c.llm.name, "embeddings": self.c.embeddings_name,
                            "reranker": self.c.reranker.name}}
@@ -154,7 +174,8 @@ def load_components(s: Settings) -> Components:
         from .prefetch import prefetch
         info["prefetch"] = prefetch(s.models_dir, s.prefetch_threads)
         log.info("모델 파일 미리 읽기: %s", info["prefetch"])
-    docs = song_documents(load_song_cards(s.song_cards))
+    cards = load_song_cards(s.song_cards)
+    docs = song_documents(cards)
     if s.fake_models:
         emb, llm = HashEmbeddings(), FakeLLM(name="fake-llm")
         vs = load_faiss(s.index_dir, emb) if (s.index_dir / "index.faiss").exists() else build_faiss(
@@ -164,10 +185,13 @@ def load_components(s: Settings) -> Components:
         vs = load_faiss(s.index_dir, emb)
         llm = LlamaCppLLM(s.resolve_llm_path(), n_ctx=s.llm_ctx, n_threads=s.llm_threads)
     retriever = HybridSongRetriever(docs, vs, k=s.top_k, bm25_weight=s.bm25_weight)
+    from .songs_db import SongsDB
+    songs_db = SongsDB(cards)
     reranker = load_reranker(s.reranker, s.reranker_dir)
     info["load_s"] = round(time.perf_counter() - t0, 2)
     log.info("모델 로드 %.1f초 (llm=%s, emb=%s, reranker=%s)", info["load_s"], llm.name,
              getattr(emb, "name", ""), reranker.name)
     return Components(llm=llm, retriever=retriever, reranker=reranker, explain_mode=s.explain_mode,
                       max_chars=s.max_chars, embeddings_name=getattr(emb, "name", type(emb).__name__),
-                      json_schema=s.llm_json_schema, load_info=info)
+                      json_schema=s.llm_json_schema, load_info=info, corrective=s.corrective,
+                      corrective_threshold=s.corrective_threshold, songs_db=songs_db)

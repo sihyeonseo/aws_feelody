@@ -72,10 +72,12 @@ class HybridSongRetriever:
         self.ensemble = EnsembleRetriever(retrievers=[self.bm25, self.dense], weights=self.weights, c=rrf_c,
                                           id_key="card_id")
 
-    def search(self, query: str) -> list[dict]:
+    def search(self, query: str, allowed: set[str] | None = None) -> list[dict]:
+        """allowed가 있으면 그 곡 id만 남긴다(SQL 연도 조건, songs_db.py). 거른 뒤 상위 k곡을 자른다."""
         bm = [d.metadata["card_id"] for d in self.bm25.invoke(query)]
         de = [d.metadata["card_id"] for d in self.dense.invoke(query)]
-        fused = self.ensemble.invoke(query)[: self.k]
+        fused = [d for d in self.ensemble.invoke(query) if allowed is None or d.metadata["card_id"] in allowed]
+        fused = fused[: self.k]
         out = []
         for d in fused:
             cid = d.metadata["card_id"]
@@ -84,3 +86,8 @@ class HybridSongRetriever:
                         "bm25_rank": bm.index(cid) + 1 if cid in bm else None,
                         "dense_rank": de.index(cid) + 1 if cid in de else None})
         return out
+
+    def search_single(self, query: str, which: str) -> list[dict]:
+        """평가용: BM25만 또는 밀집 검색만의 상위 k곡 (rag_eval.py에서 하이브리드와 비교)."""
+        r = {"bm25": self.bm25, "dense": self.dense}[which]
+        return [{**d.metadata, "text": d.page_content} for d in r.invoke(query)[: self.k]]

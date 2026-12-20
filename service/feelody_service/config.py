@@ -26,6 +26,9 @@ class Settings:
     llm_ctx: int = field(default_factory=lambda: int(_env("FEELODY_LLM_CTX", "2048")))
     # analyze에서 JSON 스키마 제약 디코딩 사용 (끄면 더 빠르지만 형식 보장이 약해짐, bench_results 참고)
     llm_json_schema: bool = field(default_factory=lambda: _env("FEELODY_LLM_JSON_SCHEMA", "1") == "1")
+    # 검색 결과 자체 점검 + 질의 확장 재검색 (corrective.py)
+    corrective: bool = field(default_factory=lambda: _env("FEELODY_CORRECTIVE", "1") == "1")
+    corrective_threshold: float = field(default_factory=lambda: float(_env("FEELODY_CORRECTIVE_THRESHOLD", "0.4")))
     reranker: str = field(default_factory=lambda: _env("FEELODY_RERANKER", "passthrough"))  # passthrough | onnx
     explain_mode: str = field(default_factory=lambda: _env("FEELODY_EXPLAIN", "template"))  # template | llm
     fake_models: bool = field(default_factory=lambda: _env("FEELODY_FAKE_MODELS", "0") == "1")

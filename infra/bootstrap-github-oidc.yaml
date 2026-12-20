@@ -212,6 +212,13 @@ Resources:
                 Effect: Allow
                 Action: cloudwatch:DescribeAlarms
                 Resource: "*"
+              - Sid: MonitoringDashboard
+                Effect: Allow
+                Action:
+                  - cloudwatch:PutDashboard
+                  - cloudwatch:GetDashboard
+                  - cloudwatch:DeleteDashboards
+                Resource: !Sub arn:${AWS::Partition}:cloudwatch::${AWS::AccountId}:dashboard/${FunctionName}-*
               - Sid: LambdaExecRole
                 Effect: Allow
                 Action:

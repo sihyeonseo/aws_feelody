@@ -9,18 +9,20 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 import uuid
 from collections import defaultdict, deque
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from . import __version__
 from .config import Settings
+from .emotions import GROUPS
 from .graph import Recommender, load_components
 from .schemas import RecommendRequest, RecommendResponse, Song
 
@@ -39,6 +41,23 @@ def memory_mb() -> dict:
         except OSError:
             pass
     return out
+
+def emit_metrics(out: dict, cold_load_ms: float | None) -> None:
+    """CloudWatch Embedded Metric Format(EMF) 한 줄을 출력한다. Lambda가 로그에서 지표를 만든다(PutMetricData 호출 없음).
+    사용자 지정 지표 7개(상시 무료 10개 안). 일기 원문은 넣지 않는다. Lambda 밖에서는 FEELODY_EMF=1일 때만 출력한다."""
+    if not (os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or os.environ.get("FEELODY_EMF") == "1"):
+        return
+    t = out["timings_ms"]
+    values = {"TotalMs": t.get("total", 0.0), "AnalyzeMs": t.get("analyze", 0.0), "RetrieveMs": t.get("retrieve", 0.0),
+              "Fallback": int(out["fallback"]), "AnalyzeRetry": max(0, out["attempts"] - 1),
+              "CorrectiveRewrite": int(bool((out.get("grade") or {}).get("rewritten")))}
+    if cold_load_ms is not None:
+        values["ColdLoadMs"] = round(cold_load_ms, 1)
+    units = {k: ("Milliseconds" if k.endswith("Ms") else "Count") for k in values}
+    print(json.dumps({"_aws": {"Timestamp": int(time.time() * 1000), "CloudWatchMetrics": [{
+        "Namespace": "Feelody", "Dimensions": [["Service"]],
+        "Metrics": [{"Name": k, "Unit": u} for k, u in units.items()]}]}, "Service": "feelody", **values}), flush=True)
+
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("feelody.api")
@@ -107,7 +126,16 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
                     t = time.perf_counter()
                     app.state.recommender = Recommender(load_components(s))
                     app.state.load_s = round(time.perf_counter() - t, 2)
+                    app.state.cold_load_pending = True
         return app.state.recommender
+
+    def get_songs_db():
+        # /songs는 모델을 불러오지 않는다(곡 카드 파일만 읽어 SQLite에 넣음, 1초 미만)
+        if getattr(app.state, "songs_db", None) is None:
+            from .cards import load_song_cards
+            from .songs_db import SongsDB
+            app.state.songs_db = SongsDB(load_song_cards(s.song_cards))
+        return app.state.songs_db
 
     app.state.get_recommender = get_recommender
 
@@ -121,6 +149,23 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
         return {"status": "ok", "version": __version__, "models_loaded": app.state.recommender is not None,
                 "fake_models": s.fake_models, "memory_mb": memory_mb(),
                 "load": getattr(getattr(app.state.recommender, "c", None), "load_info", None)}
+
+    @app.get("/emotion-groups")
+    def emotion_groups():
+        """감정 묶음 11개와 묶음별 곡 수."""
+        counts = {r["grp"]: r["n"] for r in get_songs_db().group_counts()}
+        return [{"group": g, "songs": counts.get(g, 0), "examples": ws[:5]} for g, ws in GROUPS.items()]
+
+    @app.get("/songs")
+    def songs(group: str | None = Query(default=None, max_length=20),
+              year_from: int | None = Query(default=None, ge=1900, le=2100),
+              year_to: int | None = Query(default=None, ge=1900, le=2100),
+              artist: str | None = Query(default=None, max_length=50),
+              limit: int = Query(default=20, ge=1, le=50)):
+        """조건으로 곡을 찾는다 (SQLite, 바인딩 변수). MCP 도구 search_songs가 이 API를 부른다."""
+        if group is not None and group not in GROUPS:
+            raise HTTPException(422, f"group은 다음 중 하나: {', '.join(GROUPS)}")
+        return get_songs_db().search(group=group, year_from=year_from, year_to=year_to, artist=artist, limit=limit)
 
     @app.get("/", response_class=HTMLResponse)
     def index():
@@ -141,17 +186,23 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
             raise HTTPException(429, "요청이 너무 잦습니다. 1분 뒤에 다시 시도해 주세요.")
         if not app.state.limiter.allow_daily():
             raise HTTPException(429, "오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해 주세요.")
-        out = get_recommender().recommend(diary)
+        rec = get_recommender()
+        cold = app.state.load_s * 1000 if getattr(app.state, "cold_load_pending", False) else None
+        app.state.cold_load_pending = False
+        out = rec.recommend(diary, year_from=req.year_from, year_to=req.year_to)
+        if not out["results"]:
+            raise HTTPException(404, "조건에 맞는 곡이 없습니다. 연도 범위를 넓혀 주세요.")
         songs = [Song(card_id=r["card_id"], title=r["title"], artist=r["artist"], year=r.get("year"),
                       emotions=r["emotions"], arc=r["arc"], score=round(r["rerank_score"], 6), reason=r["reason"])
                  for r in out["results"]]
         # 원문 없이 메타데이터만 기록한다.
         log.info(json.dumps({"rid": rid, "chars": len(diary), "fallback": out["fallback"],
-                             "attempts": out["attempts"], "events": out["events"], "timings_ms": out["timings_ms"]},
-                            ensure_ascii=False))
+                             "attempts": out["attempts"], "events": out["events"], "timings_ms": out["timings_ms"],
+                             "grade": out.get("grade")}, ensure_ascii=False))
+        emit_metrics(out, cold)
         return RecommendResponse(top=songs[0], others=songs[1:], diary_card=out["card"],
                                  fallback_raw_search=out["fallback"], timings_ms=out["timings_ms"],
-                                 models=out["models"])
+                                 models=out["models"], retrieval_check=out.get("grade"))
 
     return app
 

@@ -57,6 +57,9 @@ def card_text(c: dict | EmotionCard) -> str:
 
 class RecommendRequest(BaseModel):
     diary: str
+    # 선택: 곡 발표 연도 조건 (SQLite로 거른 뒤 검색 결과에 적용, songs_db.py)
+    year_from: int | None = Field(default=None, ge=1900, le=2100)
+    year_to: int | None = Field(default=None, ge=1900, le=2100)
 
 
 class Song(BaseModel):
@@ -77,3 +80,4 @@ class RecommendResponse(BaseModel):
     fallback_raw_search: bool
     timings_ms: dict[str, float]
     models: dict[str, str]
+    retrieval_check: dict | None = None  # 검색 결과 자체 점검 결과 (corrective.py)

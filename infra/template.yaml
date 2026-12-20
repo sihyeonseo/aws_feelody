@@ -90,6 +90,7 @@ Resources:
           FEELODY_RATE_PER_MINUTE: "6"
           FEELODY_MAX_CHARS: "2000"
           FEELODY_DAILY_LIMIT: !Ref DailyLimitPerContainer
+          FEELODY_CORRECTIVE: "1"
           AWS_LWA_READINESS_CHECK_PATH: /health
       # AuthType NONE: 공개 데모. Function URL은 추가 요금이 없다(API Gateway를 쓰지 않는 이유).
       FunctionUrlConfig:
@@ -180,9 +181,44 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref KillSwitchTopic]
 
+  # ---- 운영 모니터링: 앱이 로그로 남기는 EMF 지표(사용자 지정 7개, 상시 무료 10개 안) + Lambda 기본 지표 ----
+  # 대시보드는 계정당 3개까지 상시 무료다.
+  MonitoringDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub ${FunctionName}-monitoring
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {"type": "metric", "x": 0, "y": 0, "width": 12, "height": 6,
+             "properties": {"title": "요청 지연 (ms): 전체 p50·p90, analyze p50, retrieve p50", "region": "${AWS::Region}", "view": "timeSeries", "period": 300,
+              "metrics": [["Feelody", "TotalMs", "Service", "feelody", {"stat": "p50", "label": "전체 p50"}],
+                          ["Feelody", "TotalMs", "Service", "feelody", {"stat": "p90", "label": "전체 p90"}],
+                          ["Feelody", "AnalyzeMs", "Service", "feelody", {"stat": "p50", "label": "analyze p50"}],
+                          ["Feelody", "RetrieveMs", "Service", "feelody", {"stat": "p50", "label": "retrieve p50"}]]}},
+            {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6,
+             "properties": {"title": "품질 신호 (건수): 원문 검색 대체, JSON 재시도, 자체 점검 재검색", "region": "${AWS::Region}", "view": "timeSeries", "period": 3600, "stat": "Sum",
+              "metrics": [["Feelody", "Fallback", "Service", "feelody", {"label": "원문 검색 대체"}],
+                          ["Feelody", "AnalyzeRetry", "Service", "feelody", {"label": "JSON 재시도"}],
+                          ["Feelody", "CorrectiveRewrite", "Service", "feelody", {"label": "자체 점검 재검색"}]]}},
+            {"type": "metric", "x": 0, "y": 6, "width": 12, "height": 6,
+             "properties": {"title": "콜드 스타트: 모델 불러오기 (ms)", "region": "${AWS::Region}", "view": "timeSeries", "period": 3600,
+              "metrics": [["Feelody", "ColdLoadMs", "Service", "feelody", {"stat": "Maximum", "label": "모델 불러오기"}]]}},
+            {"type": "metric", "x": 12, "y": 6, "width": 12, "height": 6,
+             "properties": {"title": "Lambda: 호출·오류·스로틀 (건수), 실행 시간 합 (ms)", "region": "${AWS::Region}", "view": "timeSeries", "period": 3600, "stat": "Sum",
+              "metrics": [["AWS/Lambda", "Invocations", "FunctionName", "${FeelodyFunction}"],
+                          ["AWS/Lambda", "Errors", "FunctionName", "${FeelodyFunction}"],
+                          ["AWS/Lambda", "Throttles", "FunctionName", "${FeelodyFunction}"],
+                          ["AWS/Lambda", "Duration", "FunctionName", "${FeelodyFunction}", {"yAxis": "right", "label": "실행 시간 합 (비용 차단 기준)"}]]}}
+          ]
+        }
+
 Outputs:
   FunctionUrl:
     Description: 데모 페이지 주소
     Value: !GetAtt FeelodyFunctionUrl.FunctionUrl
   FunctionName:
     Value: !Ref FeelodyFunction
+  DashboardUrl:
+    Description: CloudWatch 모니터링 대시보드
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/${FunctionName}-monitoring

@@ -27,6 +27,13 @@ jobs:
       - name: 노드·API 테스트 (가짜 모델)
         working-directory: service
         run: python -m pytest -q
+      - name: MCP 도구 (실제 MCP 클라이언트 → feelody_mcp.py → 가짜 모델 API 서버)
+        run: |
+          pip install "mcp>=1.10,<2"
+          (cd service && FEELODY_FAKE_MODELS=1 FEELODY_MODELS_DIR=/tmp/fakemodels \
+            nohup python -m uvicorn feelody_service.app:app --port 8080 > /tmp/api.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done; echo
+          FEELODY_API_URL=http://localhost:8080 python mcp/smoke_client.py || { cat /tmp/api.log; exit 1; }
 
   templates:
     runs-on: ubuntu-latest
