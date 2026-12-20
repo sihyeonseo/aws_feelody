@@ -1,0 +1,3054 @@
+{
+ "summary": {
+  "n": 44,
+  "analyze": {
+   "json_ok": 1.0,
+   "retries": 0,
+   "group_hit": 0.75,
+   "valence_sign_ok": 0.3409090909090909,
+   "latency_ms_p50": 18690,
+   "latency_ms_p90": 22814
+  },
+  "random_baseline_p5": 0.3298,
+  "retrieval": {
+   "raw_hybrid": {
+    "p5": 0.7545,
+    "hit1": 0.7727,
+    "mrr20": 0.856
+   },
+   "card_bm25": {
+    "p5": 0.6227,
+    "hit1": 0.7045,
+    "mrr20": 0.7899
+   },
+   "card_dense": {
+    "p5": 0.8,
+    "hit1": 0.8409,
+    "mrr20": 0.8745
+   },
+   "card_hybrid": {
+    "p5": 0.7636,
+    "hit1": 0.7727,
+    "mrr20": 0.8402
+   },
+   "card_hybrid_corrective": {
+    "p5": 0.7636,
+    "hit1": 0.7727,
+    "mrr20": 0.8402
+   }
+  },
+  "corrective_triggered": 0,
+  "comparisons": {
+   "card_hybrid - raw_hybrid": {
+    "p5": {
+     "diff": 0.0091,
+     "ci95": [
+      -0.0864,
+      0.1136
+     ]
+    },
+    "mrr20": {
+     "diff": -0.0158,
+     "ci95": [
+      -0.1192,
+      0.0922
+     ]
+    }
+   },
+   "card_hybrid - card_bm25": {
+    "p5": {
+     "diff": 0.1409,
+     "ci95": [
+      0.0682,
+      0.2136
+     ]
+    },
+    "mrr20": {
+     "diff": 0.0502,
+     "ci95": [
+      -0.0499,
+      0.1471
+     ]
+    }
+   },
+   "card_hybrid - card_dense": {
+    "p5": {
+     "diff": -0.0364,
+     "ci95": [
+      -0.0818,
+      0.0091
+     ]
+    },
+    "mrr20": {
+     "diff": -0.0343,
+     "ci95": [
+      -0.0905,
+      0.0186
+     ]
+    }
+   },
+   "card_hybrid_corrective - card_hybrid": {
+    "p5": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "mrr20": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ },
+ "per_item": [
+  {
+   "id": "그리움-1",
+   "gold": [
+    "그리움·미련"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 25190.9,
+   "pred_emotions": [
+    "슬픔",
+    "실망",
+    "아쉬움"
+   ],
+   "pred_groups": [
+    "그리움·미련",
+    "슬픔·상실"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "눈이 오잖아(Feat.헤이즈) - 이무진",
+     "서면역에서 - 순순희",
+     "면도 - V.One",
+     "Rain - 이적",
+     "체념 後(후) - 빅마마"
+    ],
+    "card_hybrid_corrective": [
+     "Goodbye - 박효신",
+     "그때가 좋았어 - 케이시 (Kassy)",
+     "되돌리다 - 이승기",
+     "비 - 폴킴",
+     "I Miss You - 마마무 (Mamamoo)"
+    ]
+   }
+  },
+  {
+   "id": "그리움-2",
+   "gold": [
+    "그리움·미련",
+    "슬픔·상실"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 23720.8,
+   "pred_emotions": [
+    "애통스러움",
+    "고독",
+    "후회"
+   ],
+   "pred_groups": [
+    "외로움",
+    "후회·자책"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "LOVE ALL - gavy nj project group [H7美人(미인)]",
+     "매일 듣는 노래 (A Daily Song) - 황치열",
+     "흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야 - 장범준",
+     "밤이 되니까 - 펀치 (Punch)",
+     "사랑 하나면 돼 - 백지영"
+    ],
+    "card_hybrid_corrective": [
+     "추억속의 그대 - 이승기",
+     "같은 베개... - 테이",
+     "그게 나야 - 김동률",
+     "비 - 폴킴",
+     "너를 보내고 - YB (윤도현 밴드)"
+    ]
+   }
+  },
+  {
+   "id": "그리움-3",
+   "gold": [
+    "그리움·미련",
+    "위로·감사"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 23927.5,
+   "pred_emotions": [
+    "기억",
+    "애정",
+    "슬픔",
+    "고독"
+   ],
+   "pred_groups": [
+    "사랑·설렘",
+    "슬픔·상실",
+    "외로움"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "Try To Remember - 성시경",
+     "되돌리다 - 이승기",
+     "Rain - 태연 (TAEYEON)",
+     "신촌을 못가 - 포스트맨 (POSTMEN)",
+     "예뻤어 - DAY6 (데이식스)"
+    ],
+    "card_hybrid_corrective": [
+     "Try To Remember - 성시경",
+     "추억속의 그대 - 이승기",
+     "가을 안부 - 먼데이 키즈",
+     "먼지가 되어 - 로이킴, 정준영",
+     "홀로 (Feat. 김나영) - 정키"
+    ]
+   }
+  },
+  {
+   "id": "그리움-4",
+   "gold": [
+    "그리움·미련"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 18018.7,
+   "pred_emotions": [
+    "아쉬움",
+    "애정"
+   ],
+   "pred_groups": [
+    "그리움·미련",
+    "사랑·설렘"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "Goodbye - 박효신",
+     "I Pray 4 U - 신화",
+     "그때가 좋았어 - 케이시 (Kassy)",
+     "어땠을까 (Feat. 박정현) - 싸이 (PSY)",
+     "추억속의 그대 - 이승기"
+    ],
+    "card_hybrid_corrective": [
+     "Never Ending Story - 아이유",
+     "그 여름을 틀어줘 - 싹쓰리 (유두래곤, 린다G, 비룡)",
+     "스물다섯, 스물하나 - 자우림",
+     "어땠을까 (Feat. 박정현) - 싸이 (PSY)",
+     "되돌리다 - 이승기"
+    ]
+   }
+  },
+  {
+   "id": "슬픔-1",
+   "gold": [
+    "슬픔·상실"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 23424.8,
+   "pred_emotions": [
+    "슬픔",
+    "애정",
+    "고독"
+   ],
+   "pred_groups": [
+    "사랑·설렘",
+    "슬픔·상실",
+    "외로움"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "니가 있어야 할 곳 - god",
+     "어느 60대 노부부이야기 - 임영웅",
+     "Rain - 이적",
+     "비행소녀 - 마골피",
+     "하고싶은 말 - 김태우"
+    ],
+    "card_hybrid_corrective": [
+     "소녀 - 오혁",
+     "BLUE - BIGBANG (빅뱅)",
+     "사랑 먼지 - 버블 시스터즈",
+     "추억속의 그대 - 이승기",
+     "I' ll Be There - 이브"
+    ]
+   }
+  },
+  {
+   "id": "슬픔-2",
+   "gold": [
+    "슬픔·상실",
+    "체념·지침"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 15307.9,
+   "pred_emotions": [
+    "슬픔",
+    "자책",
+    "실망"
+   ],
+   "pred_groups": [
+    "슬픔·상실",
+    "후회·자책"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "멋진헛간 - 오대천왕 (정형돈, 밴드 혁오)",
+     "공허해 - WINNER",
+     "00:00 (Zero O’Clock) - 방탄소년단",
+     "On The Ground - 로제 (ROSÉ)",
+     "all of my life - 박원"
+    ],
+    "card_hybrid_corrective": [
+     "멋진헛간 - 오대천왕 (정형돈, 밴드 혁오)",
+     "사랑을 찾아서 - 엠씨더맥스 (M.C the MAX)",
+     "갈색머리 - 윤건",
+     "눈 떠보니 이별이더라 - 포맨 (4MEN)",
+     "00:00 (Zero O’Clock) - 방탄소년단"
+    ]
+   }
+  },
+  {
+   "id": "슬픔-3",
+   "gold": [
+    "슬픔·상실",
+    "외로움"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 18048.4,
+   "pred_emotions": [
+    "슬픔",
+    "걱정",
+    "실망"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "슬픔·상실"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 0.8,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "체념 後(후) - 빅마마",
+     "그대만 있다면 (여름날 우리 X 너드커넥션 (Nerd Connection)) - 너드커넥션 (Nerd Connection)",
+     "연인(戀人) - 박상민",
+     "어느 60대 노부부이야기 - 임영웅",
+     "눈이 오잖아(Feat.헤이즈) - 이무진"
+    ],
+    "card_hybrid_corrective": [
+     "긴 하루 - 이승철",
+     "하루 - 포지션",
+     "눈 떠보니 이별이더라 - 포맨 (4MEN)",
+     "우연 (우울한 우연) - 베이비 복스",
+     "사계 (하루살이) - 엠씨더맥스 (M.C the MAX)"
+    ]
+   }
+  },
+  {
+   "id": "슬픔-4",
+   "gold": [
+    "불안·긴장",
+    "슬픔·상실"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 18499.6,
+   "pred_emotions": [
+    "슬픔",
+    "두려움",
+    "고독"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "슬픔·상실",
+    "외로움"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "아버지 - 임영웅",
+     "흰눈 - 이루",
+     "니가 있어야 할 곳 - god",
+     "살기 위해서 - 순순희",
+     "바보처럼 - 버블 시스터즈"
+    ],
+    "card_hybrid_corrective": [
+     "떠나지마... - 윤미래",
+     "Life Goes On - 방탄소년단",
+     "그런 일은 - 박화요비",
+     "만약에 - 태연 (TAEYEON)",
+     "비행기 - 거북이"
+    ]
+   }
+  },
+  {
+   "id": "체념-1",
+   "gold": [
+    "체념·지침"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 22309.9,
+   "pred_emotions": [
+    "절망",
+    "고독"
+   ],
+   "pred_groups": [
+    "슬픔·상실",
+    "외로움"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_dense": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "나를 외치다 - 마야",
+     "숨 - 박효신",
+     "서울사람들 - 버스커 버스커",
+     "Summer Hate (Feat. 비) - 지코 (ZICO)",
+     "00:00 (Zero O’Clock) - 방탄소년단"
+    ],
+    "card_hybrid_corrective": [
+     "사계 (하루살이) - 엠씨더맥스 (M.C the MAX)",
+     "위잉위잉 - 혁오 (HYUKOH)",
+     "기다렸다 가 - 다이나믹 듀오, 첸 (CHEN)",
+     "맨정신 - BIGBANG (빅뱅)",
+     "공허해 - WINNER"
+    ]
+   }
+  },
+  {
+   "id": "체념-2",
+   "gold": [
+    "슬픔·상실",
+    "체념·지침"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 25398.2,
+   "pred_emotions": [
+    "절망",
+    "고독"
+   ],
+   "pred_groups": [
+    "슬픔·상실",
+    "외로움"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "이제 그만 싸우자 - 허각, 정은지",
+     "여자는 사랑을 먹고 - 왁스",
+     "그게 정말이니? - 장나라",
+     "이 노래가 클럽에서 나온다면 - 우디 (Woody)",
+     "체념 後(후) - 빅마마"
+    ],
+    "card_hybrid_corrective": [
+     "누구 없소 (NO ONE) (Feat. B.I of iKON) - 이하이",
+     "사월의 눈 - 허각",
+     "못된 여자 II (With 서인영) - 원투",
+     "슬피 우는 새 (Feat. 이수영) - 아웃사이더",
+     "Cry - 원타임"
+    ]
+   }
+  },
+  {
+   "id": "체념-3",
+   "gold": [
+    "체념·지침"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 17205.6,
+   "pred_emotions": [
+    "혼란",
+    "무력감"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "체념·지침"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.6,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.6,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "센치해 - WINNER",
+     "Weekend - 태연 (TAEYEON)",
+     "헤픈엔딩 (Feat. 조원선 Of 롤러코스터) - 에픽하이 (EPIK HIGH)",
+     "숨 - 박효신",
+     "서울사람들 - 버스커 버스커"
+    ],
+    "card_hybrid_corrective": [
+     "Dumb Dumb - Red Velvet (레드벨벳)",
+     "맨정신 - BIGBANG (빅뱅)",
+     "쏘쏘 - 백아연",
+     "로보트 - 서태지",
+     "숨 - 비스트"
+    ]
+   }
+  },
+  {
+   "id": "체념-4",
+   "gold": [
+    "분노·서운함",
+    "체념·지침"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 22271.1,
+   "pred_emotions": [
+    "절망",
+    "무력감"
+   ],
+   "pred_groups": [
+    "슬픔·상실",
+    "체념·지침"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.2,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "단칼 (Dance) - 김현정",
+     "안부 (Duet With 나윤권) - 별",
+     "이러쿵 저러쿵 - F-ve Dolls",
+     "Good-bye Baby - 미쓰에이",
+     "거부 - 빅마마"
+    ],
+    "card_hybrid_corrective": [
+     "Black Swan - 방탄소년단",
+     "30분전 (Feat. 임정희) - 이현",
+     "Bye Bye Bye - 먼데이 키즈",
+     "바코드 (Prod. GroovyRoom) - 김하온 (HAON), 빈첸",
+     "눈물참기 - QWER"
+    ]
+   }
+  },
+  {
+   "id": "후회-1",
+   "gold": [
+    "후회·자책"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 15752.2,
+   "pred_emotions": [
+    "후회",
+    "죄책감"
+   ],
+   "pred_groups": [
+    "후회·자책"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "보통날 - god",
+     "생각이나 - 부활",
+     "하지 못한 말 - 노을",
+     "오랜만이야 - 임창정",
+     "체념 後(후) - 빅마마"
+    ],
+    "card_hybrid_corrective": [
+     "매일매일 - V.O.S",
+     "거짓말 - 버즈",
+     "죽을 만큼 사랑했어요 - SG 워너비",
+     "미안해요 - 김건모",
+     "소주 한 잔 - 임창정"
+    ]
+   }
+  },
+  {
+   "id": "후회-2",
+   "gold": [
+    "후회·자책"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 14978.6,
+   "pred_emotions": [
+    "분노",
+    "자책"
+   ],
+   "pred_groups": [
+    "분노·서운함",
+    "후회·자책"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.6,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "그랬나봐 - 김형중",
+     "목소리 - 노을",
+     "고백하던 날 - 조권",
+     "고백 - 박혜경",
+     "U-Go-Girl (With 낯선) - 이효리"
+    ],
+    "card_hybrid_corrective": [
+     "BAD BOY - BIGBANG (빅뱅)",
+     "잘 부탁드립니다 (CF - 한국야쿠르트 산타페 EX편) - 익스",
+     "나 왜이래 (Feat. 강민희 Of 미스에스) - San E (산이)",
+     "너를 사랑해 - 윤미래",
+     "그땐 미처 알지 못했지 (Feat. 하림 On Harmonica) - 이적"
+    ]
+   }
+  },
+  {
+   "id": "후회-3",
+   "gold": [
+    "후회·자책"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 16626.4,
+   "pred_emotions": [
+    "애통",
+    "불안"
+   ],
+   "pred_groups": [
+    "불안·긴장"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_bm25": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.05555555555555555
+    },
+    "card_dense": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_hybrid": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "목소리 (Feat. 개리 Of 리쌍) - 백지영",
+     "이노래 - 2am",
+     "헤어진 우리가 지켜야 할 것들 - 김나영, 양다일",
+     "목소리 - 노을",
+     "가까운 듯 먼 그대여 - 카더가든"
+    ],
+    "card_hybrid_corrective": [
+     "떠나지마... - 윤미래",
+     "그런 일은 - 박화요비",
+     "남자라서 - 거미 (GUMMY)",
+     "TOMBOY - 혁오 (HYUKOH)",
+     "끼부리지마 - WINNER"
+    ]
+   }
+  },
+  {
+   "id": "후회-4",
+   "gold": [
+    "분노·서운함",
+    "후회·자책"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 20100.2,
+   "pred_emotions": [
+    "분노",
+    "죄책감"
+   ],
+   "pred_groups": [
+    "분노·서운함",
+    "후회·자책"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "I'm Sorry - CNBLUE (씨엔블루)",
+     "YESTERDAY - 블락비 (Block B)",
+     "후(後) - 홍경민",
+     "매일매일 - V.O.S",
+     "나쁜 남자 - 비"
+    ],
+    "card_hybrid_corrective": [
+     "MY LOVE(2025) - 이예은, 아샤트리, 전건호",
+     "후(後) - 홍경민",
+     "고백 - 델리스파이스",
+     "벌 - 버즈",
+     "2♡ - god"
+    ]
+   }
+  },
+  {
+   "id": "불안-1",
+   "gold": [
+    "불안·긴장"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 21392.5,
+   "pred_emotions": [
+    "걱정",
+    "불안",
+    "두려움"
+   ],
+   "pred_groups": [
+    "불안·긴장"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "이쁘다니까 - 에디킴",
+     "숨 - 박효신",
+     "내일은 없어 - 트러블메이커",
+     "Like Crazy - 지민",
+     "길 - god"
+    ],
+    "card_hybrid_corrective": [
+     "내일은 없어 - 트러블메이커",
+     "길 - god",
+     "청춘만화 - 이무진",
+     "감싸 안으며 (Show Me Your Love) - S.E.S.",
+     "닮은 사람 - 테이"
+    ]
+   }
+  },
+  {
+   "id": "불안-2",
+   "gold": [
+    "불안·긴장"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 19679.8,
+   "pred_emotions": [
+    "불안",
+    "두려움"
+   ],
+   "pred_groups": [
+    "불안·긴장"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "내 손을 잡아 - 아이유",
+     "면도 - V.One",
+     "서울사람들 - 버스커 버스커",
+     "숨 - 비스트",
+     "나는 아픈 건 딱 질색이니까 - i-dle (아이들)"
+    ],
+    "card_hybrid_corrective": [
+     "닮은 사람 - 테이",
+     "TOMBOY - 혁오 (HYUKOH)",
+     "떠나지마... - 윤미래",
+     "미련한 사랑 - JK 김동욱",
+     "꽃송이가 - 버스커 버스커"
+    ]
+   }
+  },
+  {
+   "id": "불안-3",
+   "gold": [
+    "불안·긴장",
+    "희망·의지"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 19844.6,
+   "pred_emotions": [
+    "설렘",
+    "불안"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "사랑·설렘"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "감싸 안으며 (Show Me Your Love) - S.E.S.",
+     "Roller Coaster - 청하",
+     "Bounce - 조용필",
+     "내 마음이 움찔했던 순간 (취향저격 그녀 X 규현) - 규현 (KYUHYUN)",
+     "고백 - 박혜경"
+    ],
+    "card_hybrid_corrective": [
+     "비행기 - 거북이",
+     "빌려온 고양이 (Do the Dance) - 아일릿(ILLIT)",
+     "첫 만남은 계획대로 되지 않아 - TWS (투어스)",
+     "말하는 대로 - 처진 달팽이 (유재석 & 이적)",
+     "Secret - 제이워크"
+    ]
+   }
+  },
+  {
+   "id": "불안-4",
+   "gold": [
+    "불안·긴장",
+    "체념·지침"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 17245.1,
+   "pred_emotions": [
+    "답답함",
+    "불안"
+   ],
+   "pred_groups": [
+    "불안·긴장"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "운전만해 (We Ride) - 브레이브걸스",
+     "My Darling (End) - 버즈",
+     "Stay - 이현우",
+     "가져가 - 홍경민",
+     "기다리다 지친다 - 2PM"
+    ],
+    "card_hybrid_corrective": [
+     "이쁘다니까 - 에디킴",
+     "떠나지마... - 윤미래",
+     "사랑은 Move - 시크릿",
+     "미련한 사랑 - JK 김동욱",
+     "회전목마 (Feat. Zion.T, 원슈타인) (Prod. Slom) - sokodomo"
+    ]
+   }
+  },
+  {
+   "id": "분노-1",
+   "gold": [
+    "분노·서운함"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 15297.0,
+   "pred_emotions": [
+    "분노",
+    "좌절"
+   ],
+   "pred_groups": [
+    "분노·서운함"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "2♡ - god",
+     "맘 편히 (Comfortable) - 사이먼 도미닉, GRAY (그레이), ONE",
+     "Ah Yeah - EXID",
+     "촌스럽게 왜 이래 (You Don't Know Love) - 케이윌",
+     "고백 - 박혜경"
+    ],
+    "card_hybrid_corrective": [
+     "Congratulations - DAY6 (데이식스)",
+     "I'm Sorry - CNBLUE (씨엔블루)",
+     "Bad Girl Good Girl - 미쓰에이",
+     "봄이 좋냐?? - 10CM",
+     "이럴 줄 알았어 - 비스트"
+    ]
+   }
+  },
+  {
+   "id": "분노-2",
+   "gold": [
+    "분노·서운함",
+    "외로움"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 22813.7,
+   "pred_emotions": [
+    "슬픔",
+    "기대",
+    "자책"
+   ],
+   "pred_groups": [
+    "슬픔·상실",
+    "후회·자책",
+    "희망·의지"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 0.8,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.2,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_hybrid": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.16666666666666666
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.16666666666666666
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "여자는 사랑을 먹고 - 왁스",
+     "니 소식 - 송하예",
+     "자니 (Feat. Dynamic Duo) - 프라이머리",
+     "흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야 - 장범준",
+     "이제 그만 싸우자 - 허각, 정은지"
+    ],
+    "card_hybrid_corrective": [
+     "동경소녀 - 김광진",
+     "이 노래가 클럽에서 나온다면 - 우디 (Woody)",
+     "흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야 - 장범준",
+     "가슴아 그만해 - 엠씨더맥스 (M.C the MAX)",
+     "여전히 입술을 깨물죠 - 이수영"
+    ]
+   }
+  },
+  {
+   "id": "분노-3",
+   "gold": [
+    "분노·서운함"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 19951.0,
+   "pred_emotions": [
+    "분노",
+    "좌절",
+    "고통"
+   ],
+   "pred_groups": [
+    "분노·서운함",
+    "슬픔·상실"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 0.6,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.16666666666666666
+    },
+    "card_bm25": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.16666666666666666
+    },
+    "card_dense": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.0
+    },
+    "card_hybrid": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "Sign - 브라운아이드걸스",
+     "입모양 - 이승기",
+     "처음부터 지금까지 - Ryu (류)",
+     "슬피 우는 새 (Feat. 이수영) - 아웃사이더",
+     "기다릴게... - 타이푼"
+    ],
+    "card_hybrid_corrective": [
+     "그 놈 목소리 - 씨야",
+     "너였다면 - 정승환",
+     "사랑은 미친짓 (Feat. 칸토 of 트로이) - 15& (박지민, 백예린)",
+     "Again＆Again - 2PM",
+     "이 거지같은 말 (With 정엽 Of 브라운 아이드 소울) - 서영은"
+    ]
+   }
+  },
+  {
+   "id": "분노-4",
+   "gold": [
+    "분노·서운함",
+    "슬픔·상실"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 17282.9,
+   "pred_emotions": [
+    "분노",
+    "슬픔",
+    "고립"
+   ],
+   "pred_groups": [
+    "분노·서운함",
+    "슬픔·상실"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "떠난 너 - 김현정",
+     "Congratulations - DAY6 (데이식스)",
+     "눈물 - 박화요비",
+     "구해주오 - CB Mass",
+     "I Love You - 차태현"
+    ],
+    "card_hybrid_corrective": [
+     "삐딱하게 (Crooked) - G-DRAGON",
+     "사랑의 時(시) - 엠씨더맥스 (M.C the MAX)",
+     "나혼자 (Alone) - 씨스타",
+     "In The Club - 2NE1",
+     "Without U - 2PM"
+    ]
+   }
+  },
+  {
+   "id": "외로움-1",
+   "gold": [
+    "외로움"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 21111.8,
+   "pred_emotions": [
+    "혼란",
+    "고독",
+    "슬픔"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "슬픔·상실",
+    "외로움"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.07692307692307693
+    },
+    "card_dense": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "자니 (Feat. Dynamic Duo) - 프라이머리",
+     "와리가리 - 혁오 (HYUKOH)",
+     "어쩌다.. - 윤건",
+     "어머니 - 원타임",
+     "센치해 - WINNER"
+    ],
+    "card_hybrid_corrective": [
+     "길 - god",
+     "사랑에 빠지고 싶다 - 정승환",
+     "Psycho - Red Velvet (레드벨벳)",
+     "살짝 설렜어 (Nonstop) - 오마이걸 (OH MY GIRL)",
+     "Cry - 원타임"
+    ]
+   }
+  },
+  {
+   "id": "외로움-2",
+   "gold": [
+    "슬픔·상실",
+    "외로움"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 19219.1,
+   "pred_emotions": [
+    "혼란",
+    "슬픔"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "슬픔·상실"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 0.8,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.6,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.6,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "어쩌다.. - 윤건",
+     "너, 너 (N번째 연애 X 휘인 (Whee In)) - 휘인 (Whee In)",
+     "Lonely - 2NE1",
+     "Lonely (Feat. 태연) - 종현 (JONGHYUN)",
+     "운전만해 (We Ride) - 브레이브걸스"
+    ],
+    "card_hybrid_corrective": [
+     "되돌리다 - 이승기",
+     "831 8 - 제이",
+     "어느 봄날 - 2am",
+     "아틀란티스 소녀 (Atlantis Princess) - 보아 (BoA)",
+     "사월의 눈 - 허각"
+    ]
+   }
+  },
+  {
+   "id": "외로움-3",
+   "gold": [
+    "외로움"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 18047.0,
+   "pred_emotions": [
+    "쓸쓸함",
+    "아쉬움"
+   ],
+   "pred_groups": [
+    "그리움·미련"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 0.6,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "어떤 사람 A - 윤상",
+     "소우주 (Mikrokosmos) - 방탄소년단",
+     "Lovey-Dovey - 티아라",
+     "행복한 척 - 수지 (Suzy)",
+     "우리 헤어지자 - 이승기"
+    ],
+    "card_hybrid_corrective": [
+     "봄 사랑 벚꽃 말고 - HIGH4 (하이포), 아이유",
+     "Lonely (Feat. 태연) - 종현 (JONGHYUN)",
+     "초록빛 - 폴킴",
+     "바람과 함께 사라지다 - Big4",
+     "Lovey-Dovey - 티아라"
+    ]
+   }
+  },
+  {
+   "id": "외로움-4",
+   "gold": [
+    "불안·긴장",
+    "외로움"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 18879.6,
+   "pred_emotions": [
+    "쓸쓸함",
+    "아쉬움"
+   ],
+   "pred_groups": [
+    "그리움·미련"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.125
+    },
+    "card_dense": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "Lonely (Feat. 태연) - 종현 (JONGHYUN)",
+     "친구라도 될 걸 그랬어 - 거미 (GUMMY)",
+     "시작이 좋아 (Feat. 강민희 Of 미스에스) - 버벌진트",
+     "자니 (Feat. Dynamic Duo) - 프라이머리",
+     "운전만해 (We Ride) - 브레이브걸스"
+    ],
+    "card_hybrid_corrective": [
+     "시작이 좋아 (Feat. 강민희 Of 미스에스) - 버벌진트",
+     "당신과는 천천히 - 장범준",
+     "D (half moon) (Feat. 개코) - DEAN",
+     "이등병의 편지 - 김광석",
+     "그때가 좋았어 - 케이시 (Kassy)"
+    ]
+   }
+  },
+  {
+   "id": "사랑-1",
+   "gold": [
+    "기쁨·해방",
+    "사랑·설렘"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 18431.5,
+   "pred_emotions": [
+    "설렘",
+    "기대"
+   ],
+   "pred_groups": [
+    "사랑·설렘",
+    "희망·의지"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "그녀의 매력 (Disco) - 홍경민",
+     "오늘부터 1일 (Day 1) - 케이윌",
+     "한여름밤의 꿀 - San E (산이), 레이나",
+     "워커홀릭 - 볼빨간사춘기",
+     "자니 (Feat. Dynamic Duo) - 프라이머리"
+    ],
+    "card_hybrid_corrective": [
+     "첫 만남은 계획대로 되지 않아 - TWS (투어스)",
+     "사랑해도 될까요? - 유리상자",
+     "보름달 (Feat. Lena) - 선미",
+     "굿모닝 (Feat. 권정열 Of 10cm) - 버벌진트",
+     "연예할래 - 박보람"
+    ]
+   }
+  },
+  {
+   "id": "사랑-2",
+   "gold": [
+    "불안·긴장",
+    "사랑·설렘"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 18123.4,
+   "pred_emotions": [
+    "설렘",
+    "고민",
+    "미스터리"
+   ],
+   "pred_groups": [
+    "사랑·설렘"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "굿모닝 (Feat. 권정열 Of 10cm) - 버벌진트",
+     "Heart Shaker - TWICE (트와이스)",
+     "오빠야 - 신현희와김루트",
+     "Baby Baby - 소녀시대 (GIRLS' GENERATION)",
+     "취했나봐 - 황인욱"
+    ],
+    "card_hybrid_corrective": [
+     "연예할래 - 박보람",
+     "꽃송이가 - 버스커 버스커",
+     "Super Shy - NewJeans",
+     "Dolphin - 오마이걸 (OH MY GIRL)",
+     "빌려온 고양이 (Do the Dance) - 아일릿(ILLIT)"
+    ]
+   }
+  },
+  {
+   "id": "사랑-3",
+   "gold": [
+    "사랑·설렘",
+    "위로·감사"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 21526.2,
+   "pred_emotions": [
+    "설렘",
+    "기대"
+   ],
+   "pred_groups": [
+    "사랑·설렘",
+    "희망·의지"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 0.8,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.6,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_dense": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "그녀의 매력 (Disco) - 홍경민",
+     "나의 X에게 - 경서",
+     "한여름밤의 꿀 - San E (산이), 레이나",
+     "콩떡빙수 - AKMU (악뮤)",
+     "별빛 같은 나의 사랑아 - 임영웅"
+    ],
+    "card_hybrid_corrective": [
+     "Sweety - 클래지콰이",
+     "Must Have Love - SG 워너비, 브라운아이드걸스",
+     "그때의 나, 그때의 우리 - 어반자카파",
+     "오래된 노래 - 스탠딩 에그",
+     "그 여름을 틀어줘 - 싹쓰리 (유두래곤, 린다G, 비룡)"
+    ]
+   }
+  },
+  {
+   "id": "사랑-4",
+   "gold": [
+    "사랑·설렘"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 17429.0,
+   "pred_emotions": [
+    "설렘",
+    "기대"
+   ],
+   "pred_groups": [
+    "사랑·설렘",
+    "희망·의지"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.1111111111111111
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "목소리 (Feat. 개리 Of 리쌍) - 백지영",
+     "가슴이 아려와 - 란 (RAN)",
+     "목소리 - 노을",
+     "붉은 노을 - BIGBANG (빅뱅)",
+     "니가 필요해 (I Need You) - 케이윌"
+    ],
+    "card_hybrid_corrective": [
+     "비행기 - 거북이",
+     "연예할래 - 박보람",
+     "New Face - 싸이 (PSY)",
+     "Secret - 제이워크",
+     "KNOCK KNOCK - TWICE (트와이스)"
+    ]
+   }
+  },
+  {
+   "id": "기쁨-1",
+   "gold": [
+    "기쁨·해방"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 19518.7,
+   "pred_emotions": [
+    "기쁨",
+    "자신감"
+   ],
+   "pred_groups": [
+    "기쁨·해방",
+    "희망·의지"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 0.8,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "Good Day (Feat. 팔로알토) (Prod. 코드 쿤스트) - pH-1, 키드밀리 (Kid Milli), 루피 (Loopy), 코드 쿤스트 (CODE KUNST)",
+     "Hands Up - 2PM",
+     "That That (prod. & feat. SUGA of BTS) - 싸이 (PSY)",
+     "Remember - Apink (에이핑크)",
+     "한번 더 이별 - 성시경"
+    ],
+    "card_hybrid_corrective": [
+     "Good Day (Feat. 팔로알토) (Prod. 코드 쿤스트) - pH-1, 키드밀리 (Kid Milli), 루피 (Loopy), 코드 쿤스트 (CODE KUNST)",
+     "That That (prod. & feat. SUGA of BTS) - 싸이 (PSY)",
+     "완소그대 - 서영은",
+     "LOSER - BIGBANG (빅뱅)",
+     "강북멋쟁이 - 정형돈"
+    ]
+   }
+  },
+  {
+   "id": "기쁨-2",
+   "gold": [
+    "기쁨·해방",
+    "희망·의지"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 19063.1,
+   "pred_emotions": [
+    "기쁨",
+    "감사",
+    "설렘"
+   ],
+   "pred_groups": [
+    "기쁨·해방",
+    "사랑·설렘",
+    "위로·감사"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.4,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "헤어지자고 (MBC 슬픈연가 삽입곡) - 윤건",
+     "여름 안에서 by 싹쓰리 (Feat. 황광희) - 싹쓰리 (유두래곤, 린다G, 비룡)",
+     "Smile Again - KCM",
+     "고백하던 날 - 조권",
+     "가을 아침 - 아이유"
+    ],
+    "card_hybrid_corrective": [
+     "한 페이지가 될 수 있게 - DAY6 (데이식스)",
+     "이 지금 - 아이유",
+     "Dreams Come True - aespa",
+     "봄인가 봐 (Spring Love) - 에릭남 (Eric Nam), 웬디 (WENDY)",
+     "나의 오랜 연인에게 - 다비치"
+    ]
+   }
+  },
+  {
+   "id": "기쁨-3",
+   "gold": [
+    "기쁨·해방"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 22442.8,
+   "pred_emotions": [
+    "기대",
+    "혼란"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "희망·의지"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.05263157894736842
+    },
+    "card_bm25": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.5
+    },
+    "card_dense": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.1111111111111111
+    },
+    "card_hybrid": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.25
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.25
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "자니 (Feat. Dynamic Duo) - 프라이머리",
+     "가을 타나 봐 - 바이브",
+     "all of my life - 박원",
+     "체념 後(후) - 빅마마",
+     "시작이 좋아 (Feat. 강민희 Of 미스에스) - 버벌진트"
+    ],
+    "card_hybrid_corrective": [
+     "비행기 - 거북이",
+     "Buenos Aires - 불독 맨션",
+     "길 - god",
+     "묘해, 너와 - 어쿠스틱 콜라보",
+     "Dumb Dumb - Red Velvet (레드벨벳)"
+    ]
+   }
+  },
+  {
+   "id": "기쁨-4",
+   "gold": [
+    "기쁨·해방",
+    "희망·의지"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 22143.5,
+   "pred_emotions": [
+    "기쁨",
+    "자부심"
+   ],
+   "pred_groups": [
+    "기쁨·해방",
+    "희망·의지"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "리무진 (Feat. MINO) (Prod. GRAY) - BE'O (비오)",
+     "어푸 (Ah puh) - 아이유",
+     "METEOR - 창모 (CHANGMO)",
+     "Rush Hour (Feat. j-hope of BTS) - Crush",
+     "We are Bulletproof : the Eternal - 방탄소년단"
+    ],
+    "card_hybrid_corrective": [
+     "Rush Hour (Feat. j-hope of BTS) - Crush",
+     "METEOR - 창모 (CHANGMO)",
+     "puzzle - C JAMM, BewhY (비와이)",
+     "빙고 (아싸) - 거북이",
+     "리무진 (Feat. MINO) (Prod. GRAY) - BE'O (비오)"
+    ]
+   }
+  },
+  {
+   "id": "희망-1",
+   "gold": [
+    "희망·의지"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 13436.8,
+   "pred_emotions": [
+    "걱정",
+    "불안"
+   ],
+   "pred_groups": [
+    "불안·긴장"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "약속(Narration 강경헌) - god",
+     "00:00 (Zero O’Clock) - 방탄소년단",
+     "맘 편히 (Comfortable) - 사이먼 도미닉, GRAY (그레이), ONE",
+     "라라라 - 이수영",
+     "취중진담 (Feat. AND) - 플라이 투 더 스카이"
+    ],
+    "card_hybrid_corrective": [
+     "말하는 대로 - 처진 달팽이 (유재석 & 이적)",
+     "맘 편히 (Comfortable) - 사이먼 도미닉, GRAY (그레이), ONE",
+     "Anpanman - 방탄소년단",
+     "길 - god",
+     "Why - 베이비 복스"
+    ]
+   }
+  },
+  {
+   "id": "희망-2",
+   "gold": [
+    "기쁨·해방",
+    "희망·의지"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 16289.7,
+   "pred_emotions": [
+    "기대",
+    "자신감"
+   ],
+   "pred_groups": [
+    "희망·의지"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 0.8,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "Day Day (Feat. 박재범) (Prod. by GRAY) - BewhY (비와이)",
+     "웃는거야 - 서영은",
+     "눈물아 안녕 - 아이비",
+     "나의 사춘기에게 - 볼빨간사춘기",
+     "I (Feat. 버벌진트) - 태연 (TAEYEON)"
+    ],
+    "card_hybrid_corrective": [
+     "맞지? - 언니쓰",
+     "말하는 대로 - 처진 달팽이 (유재석 & 이적)",
+     "겁 (Feat. 태양) - MINO (송민호)",
+     "비행기 - 거북이",
+     "청춘만화 - 이무진"
+    ]
+   }
+  },
+  {
+   "id": "희망-3",
+   "gold": [
+    "희망·의지"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 13520.6,
+   "pred_emotions": [
+    "불안",
+    "자신감"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "희망·의지"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "시차 - 방탄소년단",
+     "후라이의 꿈 - AKMU (악뮤)",
+     "웃는거야 - 서영은",
+     "Teddy Bear - STAYC(스테이씨)",
+     "00:00 (Zero O’Clock) - 방탄소년단"
+    ],
+    "card_hybrid_corrective": [
+     "너와의 모든 지금 - 재쓰비 (JAESSBEE)",
+     "루팡 (Lupin) - 카라",
+     "말하는 대로 - 처진 달팽이 (유재석 & 이적)",
+     "맞지? - 언니쓰",
+     "New Jeans - NewJeans"
+    ]
+   }
+  },
+  {
+   "id": "희망-4",
+   "gold": [
+    "불안·긴장",
+    "희망·의지"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 15645.7,
+   "pred_emotions": [
+    "두려움",
+    "불안"
+   ],
+   "pred_groups": [
+    "불안·긴장"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 0.6,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.6,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "약속(Narration 강경헌) - god",
+     "사월의 눈 - 허각",
+     "이제서야 - 김동률",
+     "겁 (Feat. 태양) - MINO (송민호)",
+     "악으로 - 김진표"
+    ],
+    "card_hybrid_corrective": [
+     "겁 (Feat. 태양) - MINO (송민호)",
+     "ON - 방탄소년단",
+     "&Design (CF - KTF 도시락 '문근영'편) - 문근영",
+     "Maria - 김아중",
+     "I'm Coming (Feat. Tablo) - 비"
+    ]
+   }
+  },
+  {
+   "id": "위로-1",
+   "gold": [
+    "위로·감사"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 15253.1,
+   "pred_emotions": [
+    "슬픔",
+    "고독"
+   ],
+   "pred_groups": [
+    "슬픔·상실",
+    "외로움"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.2
+    },
+    "card_hybrid": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.2,
+     "hit1": 0.0,
+     "mrr20": 0.3333333333333333
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "감아 (Feat. Crush) - 로꼬",
+     "또 하루 (Feat. 개코) - 개리",
+     "어깨 - 소유 (SOYOU), 권정열",
+     "꺼내 먹어요 - Zion.T",
+     "사랑 Two - 윤도현"
+    ],
+    "card_hybrid_corrective": [
+     "하루 - 포지션",
+     "긴 하루 - 이승철",
+     "기다렸다 가 - 다이나믹 듀오, 첸 (CHEN)",
+     "SMILEY (Feat. BIBI) - YENA (최예나)",
+     "추억속의 그대 - 이승기"
+    ]
+   }
+  },
+  {
+   "id": "위로-2",
+   "gold": [
+    "위로·감사"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 21431.3,
+   "pred_emotions": [
+    "슬픔",
+    "고통",
+    "혼란"
+   ],
+   "pred_groups": [
+    "불안·긴장",
+    "슬픔·상실"
+   ],
+   "group_hit": false,
+   "valence_sign_ok": false,
+   "corrective": {
+    "grade": 1.0,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.0
+    },
+    "card_dense": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.0
+    },
+    "card_hybrid": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.05
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.0,
+     "hit1": 0.0,
+     "mrr20": 0.05
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "살기 위해서 - 순순희",
+     "한숨 - 이하이",
+     "너, 너 (N번째 연애 X 휘인 (Whee In)) - 휘인 (Whee In)",
+     "Drowning - WOODZ",
+     "열정 - SE7EN"
+    ],
+    "card_hybrid_corrective": [
+     "어제보다 슬픈 오늘 - 우디 (Woody)",
+     "거리에서 - 성시경",
+     "You're My Life - 김민종",
+     "슬피 우는 새 (Feat. 이수영) - 아웃사이더",
+     "어제 오늘 그리고 - 유승준"
+    ]
+   }
+  },
+  {
+   "id": "위로-3",
+   "gold": [
+    "위로·감사",
+    "체념·지침"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 13136.1,
+   "pred_emotions": [
+    "기대",
+    "감사"
+   ],
+   "pred_groups": [
+    "위로·감사",
+    "희망·의지"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 0.8,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 1.0,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "HAPPY - DAY6 (데이식스)",
+     "한숨 - 이하이",
+     "A Real Man - 스윙스, 에일리(Ailee)",
+     "오늘하루 - 쿨 (COOL)",
+     "어깨 - 소유 (SOYOU), 권정열"
+    ],
+    "card_hybrid_corrective": [
+     "She Is - 클래지콰이",
+     "Touch - 미쓰에이",
+     "굿모닝 (Feat. 권정열 Of 10cm) - 버벌진트",
+     "Secret - 제이워크",
+     "아이처럼 - 김동률"
+    ]
+   }
+  },
+  {
+   "id": "위로-4",
+   "gold": [
+    "기쁨·해방",
+    "위로·감사"
+   ],
+   "json_ok": true,
+   "attempts": 1,
+   "analyze_ms": 14904.8,
+   "pred_emotions": [
+    "감사",
+    "기쁨"
+   ],
+   "pred_groups": [
+    "기쁨·해방",
+    "위로·감사"
+   ],
+   "group_hit": true,
+   "valence_sign_ok": true,
+   "corrective": {
+    "grade": 0.8,
+    "rewritten": false
+   },
+   "metrics": {
+    "raw_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_bm25": {
+     "p5": 0.4,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_dense": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    },
+    "card_hybrid_corrective": {
+     "p5": 0.8,
+     "hit1": 1.0,
+     "mrr20": 1.0
+    }
+   },
+   "top5": {
+    "raw_hybrid": [
+     "가을 아침 - 아이유",
+     "한여름밤의 꿀 - San E (산이), 레이나",
+     "그때 그 순간 그대로 (그그그) - WSG워너비 (가야G)",
+     "양화대교 - Zion.T",
+     "늦은 밤 헤어지긴 너무 아쉬워 - 케이시 (Kassy)"
+    ],
+    "card_hybrid_corrective": [
+     "가을 아침 - 아이유",
+     "순간을 믿어요 - 언니네 이발관",
+     "되돌리다 - 이승기",
+     "별빛 같은 나의 사랑아 - 임영웅",
+     "Remember - Apink (에이핑크)"
+    ]
+   }
+  }
+ ],
+ "meta": {
+  "llm": "gemma-3-1b-it-Q4_K_M",
+  "embeddings": "KoE5-onnx/model_int8.onnx",
+  "reranker": "passthrough(retrieval-rrf)",
+  "threshold": 0.4,
+  "data": "/eval/synthetic/diaries_ko.jsonl"
+ }
+}
