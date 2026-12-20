@@ -92,7 +92,7 @@ def evaluate(c, rows: list[dict], all_cards: list[dict]) -> dict:
         pred = groups_of(card.emotions) if card else set()
         per.append({
             "id": row["id"], "gold": sorted(gold), "json_ok": card is not None, "attempts": used,
-            "analyze_ms": round(ms, 1), "pred_emotions": card.emotions if card else None, "pred_groups": sorted(pred),
+            "analyze_ms": round(ms, 1), "pred_emotions": card.emotions if card else None, "pred_valence": card.valence if card else None, "pred_groups": sorted(pred),
             "group_hit": bool(pred & gold),
             "valence_sign_ok": (card is not None) and ((card.valence > 0) - (card.valence < 0)) == (
                 (row["valence"] > 0) - (row["valence"] < 0)),
