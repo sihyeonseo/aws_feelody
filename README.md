@@ -6,7 +6,12 @@
 
 | 보여 주려는 역량 | 이 저장소에서 |
 | --- | --- |
-| LangChain / LangGraph RAG | `service/feelody_service/graph.py`: analyze → retrieve → rerank → explain 그래프, 검증·재시도·대체 경로, LangChain `EnsembleRetriever`(BM25 + FAISS) |
+| LangChain / LangGraph RAG | `service/feelody_service/graph.py`: analyze → retrieve → grade → rerank → explain 그래프, 검증·재시도·대체 경로, LangChain `EnsembleRetriever`(BM25 + FAISS) |
+| RAG 품질 평가 | 합성 평가 세트 44문장 + `bench/rag_eval.py`: 단계별 지표(JSON 성공, 감정 적중, P@5·Hit@1·MRR@20), 조건 비교, 무작위 기준선, 짝지은 부트스트랩 95% 구간 |
+| 검색 고도화 (Corrective RAG) | `corrective.py`: 검색 상위 5곡을 일기 감정 카드와 비교해 점검하고, 낮으면 확장 질의로 재검색 후 RRF로 합침 |
+| AI Agent · Tool calling (MCP) | `mcp/feelody_mcp.py`: 추천·조건 검색·감정 묶음·상태 도구 4개를 MCP로 제공, CI에서 실제 MCP 클라이언트로 호출 확인 |
+| SQL | `songs_db.py`: 곡 메타데이터 SQLite, 바인딩 변수로 조건 검색(`GET /songs`), 추천에 연도 조건 |
+| 운영 모니터링 | CloudWatch EMF 지표 7개(지연·대체·재시도·재검색·콜드 스타트) + 대시보드, 템플릿으로 배포 |
 | 작은 모델을 CPU에서 | GGUF 소형 LLM(llama.cpp), KoE5 임베딩을 ONNX int8로 변환·검증, 유료 LLM API 없음 |
 | Docker | 다단계 빌드 하나로 로컬 `docker run` · AWS Lambda · Hugging Face Spaces 모두 실행 |
 | AWS 서버리스 배포 | SAM 템플릿(Lambda 컨테이너 + Function URL), 무료 범위 설계, 비용 차단 장치 |
@@ -27,11 +32,19 @@ flowchart LR
   subgraph G[LangGraph]
     A[analyze<br/>소형 LLM → 감정 카드 JSON] -->|JSON 검증 실패| A
     A -->|성공 / 2번 실패 시 원문| R[retrieve<br/>BM25 + KoE5 FAISS<br/>RRF 상위 20]
-    R --> RR[rerank<br/>교체 가능한 인터페이스]
+    R --> GR[grade<br/>상위 5곡 감정 점검]
+    GR -->|낮으면 확장 질의로 1번 더| R2[재검색 + RRF 합침]
+    GR --> RR[rerank<br/>교체 가능한 인터페이스]
+    R2 --> RR
     RR --> E[explain<br/>템플릿 설명]
   end
   E --> API
   C[(곡 감정 카드 2,242개<br/>가사 없음)] -.-> R
+  C -.-> DB[(SQLite<br/>곡 메타데이터)]
+  DB -.->|연도 조건| R
+  API -->|GET /songs| DB
+  M[MCP 서버<br/>에이전트 도구 4개] -->|HTTP| API
+  API -.->|EMF 지표| CW[CloudWatch<br/>대시보드]
 ```
 
 ```mermaid
@@ -40,6 +53,7 @@ flowchart LR
   D[deploy 수동 실행] -- OIDC --> AWS[ECR 이미지 → CloudFormation<br/>Lambda + Function URL]
   H[deploy-hf-space 수동 실행] --> HF[Hugging Face Space<br/>같은 Dockerfile]
   B[model-bench 수동 실행] --> R[service/bench_results/]
+  E[rag-eval 수동 실행<br/>합성 평가 세트 44문장] --> R
 ```
 
 ## 노드별 모델과 고른 이유
@@ -173,7 +187,9 @@ curl -s -H 'content-type: application/json' -d '{"diary":"동작 확인용 문�
 | --- | --- |
 | `GET /` | 한국어 데모 페이지 ("입력한 일기는 저장하지 않습니다") |
 | `GET /health` | 상태 (모델을 읽지 않으므로 빠름) |
-| `POST /recommend` | `{"diary": "..."}` (10~2,000자) → 1위 곡, 함께 들어 볼 2곡, 일기 감정 카드, 노드별 시간(ms) |
+| `POST /recommend` | `{"diary": "...", "year_from": 2010, "year_to": 2019}` (일기 10~2,000자, 연도는 선택) → 1위 곡, 함께 들어 볼 2곡, 일기 감정 카드, 검색 자체 점검 결과, 노드별 시간(ms) |
+| `GET /songs` | `group`(감정 묶음), `year_from`, `year_to`, `artist`, `limit` 조건 검색 (SQLite, 모델을 읽지 않음) |
+| `GET /emotion-groups` | 감정 묶음 11개와 묶음별 곡 수 |
 
 개인정보: 일기는 저장하지 않고 로그에도 남기지 않습니다(로그에는 글자 수·노드별 시간·이벤트만). 입력 형식 오류 응답도 입력값을 돌려주지 않습니다. 테스트와 CI가 로그에 입력 문장이 없는지 확인합니다.
 
@@ -181,12 +197,15 @@ curl -s -H 'content-type: application/json' -d '{"diary":"동작 확인용 문�
 
 ```
 service/                 FastAPI + LangGraph 서비스, Dockerfile, 테스트, 벤치 스크립트
-  feelody_service/       graph.py(노드), llm.py, retrieval.py, embeddings.py, rerank.py, explain.py, app.py
+  feelody_service/       graph.py(노드), llm.py, retrieval.py, embeddings.py, rerank.py, explain.py, app.py,
+                         corrective.py(자체 점검 재검색), emotions.py(감정 묶음), songs_db.py(SQLite), prefetch.py
+  feelody_service/bench/ rag_eval.py(RAG 평가), latency.py, llm_compare.py
   scripts/               prepare_models.py(모델 받기·ONNX 변환·검증·FAISS), hf_fetch.py, rie_smoke.py
   bench_results/         model-bench 워크플로가 커밋한 측정 결과(JSON)
 infra/                   template.yaml(SAM 앱), bootstrap-github-oidc.yaml(OIDC·ECR·예산)
-.github/workflows/       ci, deploy(수동), deploy-hf-space(수동), model-bench(수동)
-eval/                    07_service_eval.ipynb(Colab 품질 측정), run_fake.py(가짜 데이터 실행)
+.github/workflows/       ci, deploy(수동), deploy-hf-space(수동), model-bench(수동), rag-eval(수동)
+eval/                    synthetic/(합성 평가 세트 44문장), 07_service_eval.ipynb(Colab 품질 측정), run_fake.py
+mcp/                     feelody_mcp.py(MCP 서버, 도구 4개), smoke_client.py(CI 확인용 클라이언트)
 training/                distill_reranker.py(재순위 모델 증류 → ONNX)
 data/song_cards/         가사 없는 곡 감정 카드 2,242개
 hf-space/                Hugging Face Space 소개 파일
