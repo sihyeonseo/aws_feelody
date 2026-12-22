@@ -71,6 +71,7 @@ class Song(BaseModel):
     arc: str
     score: float
     reason: str = ""
+    evidence: list[dict] = []  # 근거 경로: 일기 감정 단어 → 감정 묶음 ← 곡 감정 단어 (kg.py)
 
 
 class RecommendResponse(BaseModel):

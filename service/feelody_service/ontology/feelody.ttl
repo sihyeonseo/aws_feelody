@@ -1,0 +1,33 @@
+@prefix fe:   <https://github.com/sihyeonseo/aws_feelody/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Feelody 온톨로지 (스키마). 인스턴스(곡 2,242개, 가수, 감정 단어)는 kg.py가 곡 카드에서 만든다.
+# 감정 체계는 SKOS 개념 체계: 감정 묶음(11개, emotions.py) = 상위 개념, 곡 카드의 감정 단어 = 하위 개념(skos:broader).
+
+fe: a owl:Ontology ;
+    rdfs:label "Feelody 노래·감정 온톨로지"@ko ;
+    owl:versionInfo "0.1.0" .
+
+fe:Song a owl:Class ; rdfs:label "곡"@ko .
+fe:Artist a owl:Class ; rdfs:label "가수"@ko .
+fe:Decade a owl:Class ; rdfs:label "연대"@ko .
+fe:Emotion a owl:Class ; rdfs:subClassOf skos:Concept ; rdfs:label "감정 단어"@ko .
+fe:EmotionGroup a owl:Class ; rdfs:subClassOf skos:Concept ; rdfs:label "감정 묶음"@ko .
+
+fe:EmotionScheme a skos:ConceptScheme ; rdfs:label "Feelody 감정 체계 (묶음 11개)"@ko .
+
+fe:performedBy a owl:ObjectProperty ; rdfs:domain fe:Song ; rdfs:range fe:Artist ; rdfs:label "부른 가수"@ko .
+fe:expresses a owl:ObjectProperty ; rdfs:domain fe:Song ; rdfs:range fe:Emotion ; rdfs:label "표현하는 감정"@ko .
+fe:inDecade a owl:ObjectProperty ; rdfs:domain fe:Song ; rdfs:range fe:Decade ; rdfs:label "연대"@ko .
+fe:inGroup a owl:ObjectProperty ; rdfs:subPropertyOf skos:broader ; rdfs:domain fe:Emotion ;
+    rdfs:range fe:EmotionGroup ; rdfs:label "속한 감정 묶음"@ko .
+
+fe:title a owl:DatatypeProperty ; rdfs:domain fe:Song ; rdfs:range xsd:string .
+fe:year a owl:DatatypeProperty ; rdfs:domain fe:Song ; rdfs:range xsd:integer .
+fe:valence a owl:DatatypeProperty ; rdfs:domain fe:Song ; rdfs:range xsd:integer ; rdfs:comment "-2(어두움) ~ 2(밝음)"@ko .
+fe:energy a owl:DatatypeProperty ; rdfs:domain fe:Song ; rdfs:range xsd:integer ; rdfs:comment "0(잔잔함) ~ 2(격렬함)"@ko .
+fe:arc a owl:DatatypeProperty ; rdfs:domain fe:Song ; rdfs:range xsd:string ; rdfs:comment "감정 흐름 한 문장"@ko .

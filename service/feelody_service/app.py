@@ -24,6 +24,7 @@ from . import __version__
 from .config import Settings
 from .emotions import GROUPS
 from .graph import Recommender, load_components
+from .kg import evidence_paths
 from .schemas import RecommendRequest, RecommendResponse, Song
 
 
@@ -137,6 +138,14 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
             app.state.songs_db = SongsDB(load_song_cards(s.song_cards))
         return app.state.songs_db
 
+    def get_song_graph():
+        # 지식그래프(rdflib, 약 3만 트리플)도 모델 없이 곡 카드만으로 만든다
+        if getattr(app.state, "song_graph", None) is None:
+            from .cards import load_song_cards
+            from .kg import SongGraph
+            app.state.song_graph = SongGraph(load_song_cards(s.song_cards))
+        return app.state.song_graph
+
     app.state.get_recommender = get_recommender
 
     @app.exception_handler(RequestValidationError)
@@ -167,6 +176,40 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
             raise HTTPException(422, f"group은 다음 중 하나: {', '.join(GROUPS)}")
         return get_songs_db().search(group=group, year_from=year_from, year_to=year_to, artist=artist, limit=limit)
 
+    @app.get("/graph/stats")
+    def graph_stats():
+        """지식그래프 크기: 클래스별 노드 수, 관계별 간선 수, 트리플 수 (SPARQL 집계)."""
+        return get_song_graph().stats()
+
+    @app.get("/graph/related")
+    def graph_related(card_id: str = Query(min_length=8, max_length=32, pattern=r"^[0-9a-f]+$"),
+                      limit: int = Query(default=10, ge=1, le=30)):
+        """감정 묶음을 많이 공유하는 곡 (곡 → 감정 단어 → 묶음 ← 감정 단어 ← 다른 곡, SPARQL 2단계 경로)."""
+        try:
+            return get_song_graph().related(card_id, limit)
+        except KeyError:
+            raise HTTPException(404, "없는 곡입니다.") from None
+
+    @app.get("/graph/artist")
+    def graph_artist(name: str = Query(min_length=1, max_length=50)):
+        """가수의 감정 묶음 분포 (SPARQL)."""
+        try:
+            return get_song_graph().artist_profile(name)
+        except KeyError:
+            raise HTTPException(404, "없는 가수입니다. 이름을 정확히 입력해 주세요.") from None
+
+    @app.get("/report/trend")
+    def report_trend(year_from: int = Query(default=2000, ge=2000, le=2025),
+                     year_to: int = Query(default=2025, ge=2000, le=2025),
+                     style: str = Query(default="template", pattern="^(template|llm)$")):
+        """기간별 감정 트렌드 보고서: SQL 창 함수 집계 → 문장 생성 → 문장 속 숫자 검증 (report.py)."""
+        from .report import trend_report
+        llm = get_recommender().c.llm if style == "llm" else None
+        try:
+            return trend_report(get_songs_db(), year_from, year_to, llm=llm)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+
     @app.get("/", response_class=HTMLResponse)
     def index():
         html = (STATIC / "index.html").read_text(encoding="utf-8")
@@ -193,7 +236,8 @@ def create_app(settings: Settings | None = None, recommender: Recommender | None
         if not out["results"]:
             raise HTTPException(404, "조건에 맞는 곡이 없습니다. 연도 범위를 넓혀 주세요.")
         songs = [Song(card_id=r["card_id"], title=r["title"], artist=r["artist"], year=r.get("year"),
-                      emotions=r["emotions"], arc=r["arc"], score=round(r["rerank_score"], 6), reason=r["reason"])
+                      emotions=r["emotions"], arc=r["arc"], score=round(r["rerank_score"], 6), reason=r["reason"],
+                      evidence=evidence_paths(out["card"].emotions, r["emotions"]) if out["card"] else [])
                  for r in out["results"]]
         # 원문 없이 메타데이터만 기록한다.
         log.info(json.dumps({"rid": rid, "chars": len(diary), "fallback": out["fallback"],
