@@ -11,6 +11,7 @@
 | 검색 고도화 (Corrective RAG) | `corrective.py`: 검색 상위 5곡을 일기 감정 카드와 비교해 점검하고, 낮으면 확장 질의로 재검색 후 RRF로 합침 |
 | AI Agent · Tool calling (MCP) | `mcp/feelody_mcp.py`: 추천·조건 검색·감정 묶음·상태 도구 4개를 MCP로 제공, CI에서 실제 MCP 클라이언트로 호출 확인 |
 | 지식그래프 · 온톨로지 | `kg.py` + `ontology/feelody.ttl`: OWL 클래스·속성과 SKOS 감정 체계로 곡·가수·감정 단어·감정 묶음·연대 그래프(RDF 약 3만 트리플), SPARQL API(`/graph/*`), 추천 근거 경로. CI에서 Neo4j에 적재해 Cypher 결과를 SPARQL과 대조 |
+| 금융 공개 데이터 적용 | [`finance_kg/`](finance_kg/): KRX KIND 상장기업 2,773곳 수집 · 정제 → 온톨로지 · 지식그래프(트리플 33,502개) → Neo4j 대조 → 상장 트렌드 보고서(수치 검증). GitHub Actions에서 실행 |
 | 정형 보고서 자동화 | `report.py`: 기간별 감정 트렌드 보고서(`GET /report/trend`). SQL 집계 → 템플릿 또는 LLM 문장 → 문장 속 숫자를 원자료와 대조, 검증 실패한 LLM 문장은 내보내지 않음 |
 | SQL | `songs_db.py`: 곡 메타데이터 SQLite, 바인딩 변수로 조건 검색(`GET /songs`), 추천에 연도 조건. 보고서 집계는 CTE · `RANK()` · `LAG()` · 이동 평균(`AVG() OVER`) |
 | 운영 모니터링 | CloudWatch EMF 지표 7개(지연·대체·재시도·재검색·콜드 스타트) + 대시보드, 템플릿으로 배포 |
@@ -198,6 +199,15 @@ Cypher 예시 결과: 연대별 최다 감정 묶음은 2000년대 슬픔·상�
 
 한계: 검증은 "숫자가 원자료에 있는가"만 봅니다. 숫자를 다른 묶음에 잘못 붙이는 오류는 잡지 못합니다. 곡의 감정은 LLM이 만든 곡 카드에서 나옵니다.
 
+### 같은 파이프라인을 금융 공개 데이터에 적용 (`finance_kg/`)
+
+KRX KIND 상장법인 목록(공개, 키 없음)을 받아 같은 단계를 거칩니다. 자세한 내용: [finance_kg/README.md](finance_kg/README.md).
+
+- **정제:** 2,773행 → 2,773개 기업(영문이 섞인 신규 종목코드 유지, 날짜 · 시장 검증, 중복 제거). 업종 158개 → 산업 대분류 10개(규칙), 주요 제품 → 키워드(동의어 통일)
+- **지식그래프:** 기업 2,773 · 업종 158 · 대분류 10 · 시장 3 · 지역 23 · 제품 키워드 542 노드, 트리플 33,502개. Neo4j 적재 후 노드 · 관계 11종 수와 키워드 → 기업 → 업종 → 대분류 경로를 SPARQL과 대조해 모두 일치
+- **업종 분류로는 안 보이는 연결:** '반도체' 키워드는 19개 업종 99개 기업에 걸쳐 있고, 키워드는 같지만 업종이 다른 기업 쌍이 4,137쌍입니다
+- **보고서 (2017~2026년, 숫자 16개 검증 통과):** 현재 상장 중인 기업 1,049곳 중 코스닥 79.9%, 상장 최다 2024년(132곳). 후반에 비중이 가장 크게 늘어난 산업은 '금융 · 보험'(3.8% → 15.0%)인데, 보고서가 따로 세어 보니 그중 67/83곳이 스팩(기업인수목적회사)이었습니다. 상장폐지 기업이 목록에 없다는 생존 편향도 문장에 적습니다
+
 ## AWS Lambda 실측 (시드니, 메모리 3,008MB)
 
 이 계정은 Lambda 메모리를 3,008MB보다 크게 설정할 수 없습니다(6,144MB로 바꾸면 거부됨). 그래서 Lambda용 이미지는 더 작은 모델로 따로 빌드합니다.
@@ -280,9 +290,10 @@ service/                 FastAPI + LangGraph 서비스, Dockerfile, 테스트, �
   scripts/               prepare_models.py(모델 받기·ONNX 변환·검증·FAISS), hf_fetch.py, rie_smoke.py, kg_neo4j.py(Neo4j 적재·Cypher 검사)
   bench_results/         model-bench 워크플로가 커밋한 측정 결과(JSON)
 infra/                   template.yaml(SAM 앱), bootstrap-github-oidc.yaml(OIDC·ECR·예산)
-.github/workflows/       ci, deploy(수동), deploy-hf-space(수동), model-bench(수동), rag-eval(수동)
+.github/workflows/       ci, finance-kg, deploy(수동), deploy-hf-space(수동), model-bench(수동), rag-eval(수동)
 eval/                    synthetic/(합성 평가 세트 44문장), 07_service_eval.ipynb(Colab 품질 측정), run_fake.py
 mcp/                     feelody_mcp.py(MCP 서버, 도구 4개), smoke_client.py(CI 확인용 클라이언트)
+finance_kg/              KRX KIND 상장기업 → 온톨로지 · 지식그래프 · Neo4j 대조 · 상장 트렌드 보고서
 training/                distill_reranker.py(재순위 모델 증류 → ONNX)
 data/song_cards/         가사 없는 곡 감정 카드 2,242개
 hf-space/                Hugging Face Space 소개 파일
