@@ -1,0 +1,45 @@
+# 상장기업 지식그래프 파이프라인: KRX KIND 공개 목록 수집 → 정제 → RDF/SPARQL → Neo4j 적재 · Cypher 대조 → 상장 트렌드 보고서.
+# 푸시(finance_kg 변경)와 수동 실행 때 테스트 + 실제 데이터 실행. 결과는 실행 요약과 아티팩트로 남긴다(저장소에 커밋하지 않음).
+name: finance-kg
+on:
+  push:
+    branches: [main]
+    paths: ["finance_kg/**", ".github/workflows/finance-kg.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: finance-kg
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      neo4j:
+        image: neo4j:5-community
+        env:
+          NEO4J_AUTH: neo4j/ci-only-password
+        ports: ["7687:7687"]
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p ci-only-password 'RETURN 1'"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install "rdflib==7.6.0" "neo4j==6.4.1" "pytest==9.2.0"
+      - name: 테스트 (가상의 기업 표)
+        run: python -m pytest -q finance_kg/tests
+      - name: KIND 수집 → 지식그래프 → Neo4j 대조 → 보고서
+        env:
+          NEO4J_PASSWORD: ci-only-password
+        run: |
+          python -m finance_kg.run --neo4j bolt://localhost:7687 --out out
+          cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finance-kg
+          path: out/

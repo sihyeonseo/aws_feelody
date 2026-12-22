@@ -1,0 +1,33 @@
+@prefix fk:   <https://github.com/sihyeonseo/aws_feelody/finance_kg/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# 상장기업 온톨로지 (스키마). 인스턴스는 build_kg.py가 KRX KIND 상장법인 목록에서 만든다.
+# 산업 체계는 SKOS: 대분류(Sector, 규칙으로 묶음) ← 업종(Industry, KIND 업종명 = 한국표준산업분류 중분류 수준)
+
+fk: a owl:Ontology ; rdfs:label "상장기업 · 산업 · 시장 온톨로지"@ko ; owl:versionInfo "0.1.0" .
+
+fk:Company a owl:Class ; rdfs:label "상장기업"@ko .
+fk:Market a owl:Class ; rdfs:label "시장 (유가증권 · 코스닥 · 코넥스)"@ko .
+fk:Industry a owl:Class ; rdfs:subClassOf skos:Concept ; rdfs:label "업종"@ko .
+fk:Sector a owl:Class ; rdfs:subClassOf skos:Concept ; rdfs:label "산업 대분류"@ko .
+fk:Region a owl:Class ; rdfs:label "본사 지역 (광역)"@ko .
+fk:Keyword a owl:Class ; rdfs:label "주요 제품 키워드"@ko .
+
+fk:IndustryScheme a skos:ConceptScheme ; rdfs:label "산업 체계 (대분류 ← 업종)"@ko .
+
+fk:listedOn a owl:ObjectProperty ; rdfs:domain fk:Company ; rdfs:range fk:Market ; rdfs:label "상장 시장"@ko .
+fk:inIndustry a owl:ObjectProperty ; rdfs:domain fk:Company ; rdfs:range fk:Industry ; rdfs:label "업종"@ko .
+fk:inSector a owl:ObjectProperty ; rdfs:subPropertyOf skos:broader ; rdfs:domain fk:Industry ; rdfs:range fk:Sector ;
+    rdfs:label "속한 대분류"@ko .
+fk:locatedIn a owl:ObjectProperty ; rdfs:domain fk:Company ; rdfs:range fk:Region ; rdfs:label "본사 지역"@ko .
+fk:mentions a owl:ObjectProperty ; rdfs:domain fk:Company ; rdfs:range fk:Keyword ;
+    rdfs:label "주요 제품에 나오는 키워드"@ko .
+
+fk:ticker a owl:DatatypeProperty ; rdfs:domain fk:Company ; rdfs:range xsd:string .
+fk:name a owl:DatatypeProperty ; rdfs:domain fk:Company ; rdfs:range xsd:string .
+fk:listingDate a owl:DatatypeProperty ; rdfs:domain fk:Company ; rdfs:range xsd:date .
+fk:fiscalMonth a owl:DatatypeProperty ; rdfs:domain fk:Company ; rdfs:range xsd:integer .
+fk:products a owl:DatatypeProperty ; rdfs:domain fk:Company ; rdfs:range xsd:string .
