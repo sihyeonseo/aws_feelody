@@ -10,7 +10,9 @@
 | RAG 품질 평가 | 합성 평가 세트 44문장 + `bench/rag_eval.py`: 단계별 지표(JSON 성공, 감정 적중, P@5·Hit@1·MRR@20), 조건 비교, 무작위 기준선, 짝지은 부트스트랩 95% 구간 |
 | 검색 고도화 (Corrective RAG) | `corrective.py`: 검색 상위 5곡을 일기 감정 카드와 비교해 점검하고, 낮으면 확장 질의로 재검색 후 RRF로 합침 |
 | AI Agent · Tool calling (MCP) | `mcp/feelody_mcp.py`: 추천·조건 검색·감정 묶음·상태 도구 4개를 MCP로 제공, CI에서 실제 MCP 클라이언트로 호출 확인 |
-| SQL | `songs_db.py`: 곡 메타데이터 SQLite, 바인딩 변수로 조건 검색(`GET /songs`), 추천에 연도 조건 |
+| 지식그래프 · 온톨로지 | `kg.py` + `ontology/feelody.ttl`: OWL 클래스·속성과 SKOS 감정 체계로 곡·가수·감정 단어·감정 묶음·연대 그래프(RDF 약 3만 트리플), SPARQL API(`/graph/*`), 추천 근거 경로. CI에서 Neo4j에 적재해 Cypher 결과를 SPARQL과 대조 |
+| 정형 보고서 자동화 | `report.py`: 기간별 감정 트렌드 보고서(`GET /report/trend`). SQL 집계 → 템플릿 또는 LLM 문장 → 문장 속 숫자를 원자료와 대조, 검증 실패한 LLM 문장은 내보내지 않음 |
+| SQL | `songs_db.py`: 곡 메타데이터 SQLite, 바인딩 변수로 조건 검색(`GET /songs`), 추천에 연도 조건. 보고서 집계는 CTE · `RANK()` · `LAG()` · 이동 평균(`AVG() OVER`) |
 | 운영 모니터링 | CloudWatch EMF 지표 7개(지연·대체·재시도·재검색·콜드 스타트) + 대시보드, 템플릿으로 배포 |
 | 작은 모델을 CPU에서 | GGUF 소형 LLM(llama.cpp), KoE5 임베딩을 ONNX int8로 변환·검증, 유료 LLM API 없음 |
 | Docker | 다단계 빌드 하나로 로컬 `docker run` · AWS Lambda · Hugging Face Spaces 모두 실행 |
@@ -42,14 +44,16 @@ flowchart LR
   C[(곡 감정 카드 2,242개<br/>가사 없음)] -.-> R
   C -.-> DB[(SQLite<br/>곡 메타데이터)]
   DB -.->|연도 조건| R
-  API -->|GET /songs| DB
+  API -->|GET /songs · /report/trend| DB
+  C -.-> KG[(지식그래프<br/>RDF · SPARQL)]
+  API -->|GET /graph/*| KG
   M[MCP 서버<br/>에이전트 도구 4개] -->|HTTP| API
   API -.->|EMF 지표| CW[CloudWatch<br/>대시보드]
 ```
 
 ```mermaid
 flowchart LR
-  P[git push / PR] --> CI[ci: 테스트 · cfn-lint · sam validate<br/>가짜 모델 컨테이너 docker run · Lambda RIE]
+  P[git push / PR] --> CI[ci: 테스트 · cfn-lint · sam validate<br/>가짜 모델 컨테이너 docker run · Lambda RIE<br/>Neo4j 적재 · Cypher 대조]
   D[deploy 수동 실행] -- OIDC --> AWS[ECR 이미지 → CloudFormation<br/>Lambda + Function URL]
   H[deploy-hf-space 수동 실행] --> HF[Hugging Face Space<br/>같은 Dockerfile]
   B[model-bench 수동 실행] --> R[service/bench_results/]
@@ -153,6 +157,47 @@ analyze 단계(Gemma 3 1B): JSON 성공 100%(재시도 0), 감정 묶음 적중 
 
 한계: 문장과 정답 라벨을 개발자가 직접 만들었고(44문장), 곡의 감정 묶음도 LLM이 만든 곡 카드에서 나온다. 사용자 만족이 아니라 감정 일치도를 잰 것이다.
 
+## 지식그래프 (온톨로지 · SPARQL · Neo4j)
+
+곡 카드에 흩어져 있던 정보(가수, 연도, 자유 형식 감정 단어 395종)를 **온톨로지로 구조화**했습니다.
+
+- **스키마** (`service/feelody_service/ontology/feelody.ttl`): OWL 클래스 5개(곡·가수·감정 단어·감정 묶음·연대)와 관계 4개
+  (`performedBy`, `expresses`, `inGroup`, `inDecade`). 감정 체계는 SKOS 개념 체계로, 감정 단어가 묶음 11개 아래 하위 개념(`skos:broader`)입니다.
+- **인스턴스** (`kg.py`): 곡 카드 2,242개에서 RDF 그래프를 만듭니다(rdflib). 질의는 SPARQL이고 값은 바인딩으로만 넘깁니다.
+- **Neo4j 검사** (CI `kg-neo4j` 잡): 같은 그래프를 Neo4j 5 컨테이너에 `UNWIND` 배치 + `MERGE`로 두 번 적재하고(중복 없음 확인),
+  라벨별 노드 수·관계 수와 2단계 경로 질의 결과를 SPARQL과 대조합니다.
+
+| 노드 | 수 | 관계 | 수 |
+|---|---:|---|---:|
+| 곡 (Song) | 2,242 | 곡 → 가수 (PERFORMED_BY) | 2,242 |
+| 가수 (Artist) | 721 | 곡 → 감정 단어 (EXPRESSES) | 8,639 |
+| 감정 단어 (Emotion) | 395 | 감정 단어 → 묶음 (IN_GROUP) | 160 |
+| 감정 묶음 (EmotionGroup) | 11 | 곡 → 연대 (IN_DECADE) | 2,242 |
+| 연대 (Decade) | 3 | | |
+
+Cypher 예시 결과: 연대별 최다 감정 묶음은 2000년대 슬픔·상실(564곡), 2010년대 사랑·설렘(387곡), 2020년대 희망·의지(177곡)입니다.
+
+**대조 검사로 찾은 문제:** 처음 쓴 Cypher 2단계 경로 질의는 SPARQL보다 곡이 적었습니다(793곡 vs 849곡). Cypher는 한 `MATCH` 패턴 안에서
+같은 관계를 두 번 지나지 않기 때문에(관계 고유성), 두 곡이 **같은 감정 단어**를 공유하면 그 단어의 `IN_GROUP` 관계를 두 번 써야 하는 경로가 빠졌습니다.
+`MATCH`를 둘로 나눠 고쳤고, CI가 두 결과의 곡별 공유 묶음 수가 같은지 매번 확인합니다.
+
+감정 단어 395종 중 160종이 묶음에 연결됩니다. 나오는 횟수로 세면 93.3%가 연결되고, 드물게 나오는 단어(6.7%)는 묶음 없이 남습니다. 묶음은 개발자가 정한 것이고 심리학 분류 체계가 아닙니다.
+
+## 정형 보고서 자동화 (SQL 집계 → 문장 → 수치 검증)
+
+`GET /report/trend`는 기간을 받아 감정 트렌드 보고서를 만듭니다. 리서치 보고서의 정형 코멘트처럼 **숫자는 SQL에서만 나오고, 문장은 그 숫자만 쓰도록** 만들었습니다.
+
+1. **집계 (SQLite):** 연도 × 감정 묶음 곡 수(CTE), 연도 안 순위(`RANK() OVER`), 전년 대비 비중(`LAG()`), 밝기 3년 이동 평균(`AVG() OVER (ROWS 2 PRECEDING)`)
+2. **사실 목록:** 최다 묶음, 전반 → 후반 비중이 가장 크게 늘고 준 묶음, 밝기 평균 변화
+3. **문장:** 템플릿(기본) 또는 LLM(`style=llm`, 사실 목록만 주고 쓰게 함)
+4. **수치 검증:** 문장 속 숫자를 모두 뽑아 사실 목록과 대조합니다. LLM 문장에 목록에 없는 숫자가 하나라도 있으면 내보내지 않고 템플릿 문장으로 바꿉니다(`llm_rejected`에 그 숫자를 남김).
+
+2000~2025년 실제 결과(템플릿, 숫자 18개 검증 통과):
+
+> 2000~2025년 차트 곡 2242곡에서 가장 많이 나타난 감정 묶음은 '슬픔·상실'(곡의 46.0%)이다. 전반(2000~2012년) 대비 후반(2013~2025년)에 가장 크게 늘어난 묶음은 '희망·의지'(28.4% → 38.7%, +10.3%p), 가장 크게 줄어든 묶음은 '슬픔·상실'(55.4% → 33.9%, -21.5%p)이다. 곡 밝기(valence, -2~2) 평균은 -0.37에서 0.04로 밝아졌다.
+
+한계: 검증은 "숫자가 원자료에 있는가"만 봅니다. 숫자를 다른 묶음에 잘못 붙이는 오류는 잡지 못합니다. 곡의 감정은 LLM이 만든 곡 카드에서 나옵니다.
+
 ## AWS Lambda 실측 (시드니, 메모리 3,008MB)
 
 이 계정은 Lambda 메모리를 3,008MB보다 크게 설정할 수 없습니다(6,144MB로 바꾸면 거부됨). 그래서 Lambda용 이미지는 더 작은 모델로 따로 빌드합니다.
@@ -215,6 +260,12 @@ curl -s -H 'content-type: application/json' -d '{"diary":"동작 확인용 문�
 | `POST /recommend` | `{"diary": "...", "year_from": 2010, "year_to": 2019}` (일기 10~2,000자, 연도는 선택) → 1위 곡, 함께 들어 볼 2곡, 일기 감정 카드, 검색 자체 점검 결과, 노드별 시간(ms) |
 | `GET /songs` | `group`(감정 묶음), `year_from`, `year_to`, `artist`, `limit` 조건 검색 (SQLite, 모델을 읽지 않음) |
 | `GET /emotion-groups` | 감정 묶음 11개와 묶음별 곡 수 |
+| `GET /graph/stats` | 지식그래프 크기 (클래스별 노드 수, 관계별 간선 수, SPARQL 집계) |
+| `GET /graph/related?card_id=...` | 감정 묶음을 많이 공유하는 곡 (곡 → 감정 단어 → 묶음 ← 감정 단어 ← 곡, SPARQL 2단계 경로) |
+| `GET /graph/artist?name=...` | 가수의 감정 묶음 분포 (SPARQL) |
+| `GET /report/trend?year_from=2000&year_to=2025` | 감정 트렌드 보고서: 사실 목록, 문장, 수치 검증 결과, 연도별 상위 묶음(창 함수), 밝기 3년 이동 평균. `style=llm`이면 LLM이 문장을 쓰고 검증을 통과해야만 내보냄 |
+
+`/recommend`의 곡마다 `evidence`(근거 경로)가 붙습니다. 예: 일기 감정 "불안" → 묶음 "불안·긴장" ← 곡 감정 "긴장감".
 
 개인정보: 일기는 저장하지 않고 로그에도 남기지 않습니다(로그에는 글자 수·노드별 시간·이벤트만). 입력 형식 오류 응답도 입력값을 돌려주지 않습니다. 테스트와 CI가 로그에 입력 문장이 없는지 확인합니다.
 
@@ -223,9 +274,10 @@ curl -s -H 'content-type: application/json' -d '{"diary":"동작 확인용 문�
 ```
 service/                 FastAPI + LangGraph 서비스, Dockerfile, 테스트, 벤치 스크립트
   feelody_service/       graph.py(노드), llm.py, retrieval.py, embeddings.py, rerank.py, explain.py, app.py,
-                         corrective.py(자체 점검 재검색), emotions.py(감정 묶음), songs_db.py(SQLite), prefetch.py
+                         corrective.py(자체 점검 재검색), emotions.py(감정 묶음), songs_db.py(SQLite), prefetch.py,
+                         kg.py(지식그래프·SPARQL), ontology/feelody.ttl(OWL·SKOS 스키마), report.py(정형 보고서)
   feelody_service/bench/ rag_eval.py(RAG 평가), latency.py, llm_compare.py
-  scripts/               prepare_models.py(모델 받기·ONNX 변환·검증·FAISS), hf_fetch.py, rie_smoke.py
+  scripts/               prepare_models.py(모델 받기·ONNX 변환·검증·FAISS), hf_fetch.py, rie_smoke.py, kg_neo4j.py(Neo4j 적재·Cypher 검사)
   bench_results/         model-bench 워크플로가 커밋한 측정 결과(JSON)
 infra/                   template.yaml(SAM 앱), bootstrap-github-oidc.yaml(OIDC·ECR·예산)
 .github/workflows/       ci, deploy(수동), deploy-hf-space(수동), model-bench(수동), rag-eval(수동)
