@@ -7,6 +7,8 @@
 3. 예시 질의 3개 (결과를 마크다운으로 남긴다)
    - 연대별로 가장 많이 나온 감정 묶음
    - 한 곡과 감정 묶음을 가장 많이 공유하는 곡 (2단계 경로) — SPARQL 결과와 같은지 비교
+     MATCH를 둘로 나눈다: 한 패턴 안에서는 같은 관계를 두 번 지나지 않으므로(관계 고유성), 두 곡이 같은
+     감정 단어를 공유하면 그 단어의 IN_GROUP 관계가 한 번만 쓰여 곡이 빠진다 (793곡 vs SPARQL 849곡으로 발견)
    - 감정 묶음이 가장 다양한 가수 (곡 3개 이상)
 """
 from __future__ import annotations
@@ -35,7 +37,8 @@ RETURN decade, top.grp AS grp, top.n AS n ORDER BY decade
 """
 
 Q_RELATED = """
-MATCH (a:Song {id: $id})-[:EXPRESSES]->(:Emotion)-[:IN_GROUP]->(g:EmotionGroup)<-[:IN_GROUP]-(:Emotion)<-[:EXPRESSES]-(b:Song)
+MATCH (a:Song {id: $id})-[:EXPRESSES]->(:Emotion)-[:IN_GROUP]->(g:EmotionGroup)
+MATCH (g)<-[:IN_GROUP]-(:Emotion)<-[:EXPRESSES]-(b:Song)
 WHERE b <> a
 RETURN b.id AS id, b.name AS name, count(DISTINCT g) AS shared
 ORDER BY shared DESC, name
